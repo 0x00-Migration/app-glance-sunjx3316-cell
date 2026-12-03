@@ -56,19 +56,23 @@ def register(screen, account):
     _, y = screen.wait_for(SIGN_UP, (445, 210, 835, 510))
     # The four real form fields are visible at these offsets below the
     # heading in the installed original form, regardless of its scroll offset.
-    for offset, value in ((87, account), (165, account + "@example.invalid"),
-                          (241, PASSWORD), (318, PASSWORD)):
+    screen.click(632, y + 87)
+    screen.fill(account)
+    screen.click(632, y + 165)
+    screen.key("ctrl-a")
+    screen.type(account)
+    screen.key("shift-2")
+    screen.type("example.invalid")
+    for offset in (241, 318):
         screen.click(632, y + offset)
-        if value == PASSWORD:
-            screen.key("ctrl-a")
-            screen.type_password(value)
-        else:
-            screen.fill(value)
+        screen.key("ctrl-a")
+        screen.type_password(PASSWORD)
     screen.key("Return")
     time.sleep(8)
     if screen.find(SIGN_UP, (445, 210, 835, 510)):
         screen.scroll(745, 610, 4)
-        screen.click_text(SIGN_UP, (480, 550, 808, 735), timeout=15)
+        screen.click_text(r"^(Register|Create Account|注\s*册|创\s*建\s*账\s*户)$",
+                          (480, 550, 808, 735), timeout=15)
     screen.wait_for(ADD_BOARD, APP, timeout=120)
     screen.snapshot("wekan-registered-" + account)
 

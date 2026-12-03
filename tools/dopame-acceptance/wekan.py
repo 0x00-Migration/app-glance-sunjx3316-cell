@@ -216,6 +216,8 @@ def check_details(screen, card, suffix, authoring):
     label = "Label " + suffix
     filename = f"proof-{suffix.lower()}.png"
     if authoring:
+        screen.wait_for(r"T[ií]tle|[标標]\s*题|Comments|评\s*论|Attachments|附\s*件|Add a description|描\s*述", panel, 15)
+        screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
         screen.click_text(r"Add (a )?Label|添加标签|新增标签|^Labels$", panel)
         screen.click_text(r"Create Label|Add Label|创建标签|添加标签", panel)
         field(screen, r"^Name$|^名称$|标签名称", label, panel)

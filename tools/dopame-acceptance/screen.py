@@ -110,8 +110,18 @@ class Screen:
         self._input(*actions)
 
     def drag(self, start, end):
-        self._input("move", *start, "mousedown", 1, "pause", 0.15,
-                    "drag", *end, "pause", 0.25, "mouseup", 1)
+        # Keep the pointer held through an explicit series of positions.
+        # The RFB client's compound drag stalls in this guest's sortable list.
+        sx, sy = start
+        tx, ty = end
+        actions = ["move", sx, sy, "pause", 0.2, "mousedown", 1, "pause", 0.2]
+        actions += ["move", sx, sy + 12, "pause", 0.1]
+        for step in range(1, 13):
+            x = sx + round((tx - sx) * step / 12)
+            y = sy + 12 + round((ty - sy - 12) * step / 12)
+            actions += ["move", x, y, "pause", 0.06]
+        actions += ["pause", 0.3, "mouseup", 1, "pause", 0.2]
+        self._input(*actions)
 
     def scroll(self, x, y, steps):
         button = 5 if steps > 0 else 4

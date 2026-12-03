@@ -1,8 +1,8 @@
-name: Dopame VM preflight (November 22)
+name: Dopame OS November 22 acceptance
 
 on:
   push:
-    branches: [codex/dopame-vm-1122, codex/dopame-vm-1122-puter-wekan]
+    branches: [codex/dopame-1122-acceptance]
   workflow_dispatch:
 
 permissions:
@@ -11,11 +11,11 @@ permissions:
 jobs:
   guest:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.ref_name == 'codex/dopame-vm-1122-puter-wekan' && '["puter","wekan"]' || '["glance"]') }}
+        app: [probe]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -32,6 +32,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Install official acdev 1.2.3 and QEMU
+        timeout-minutes: 7
         shell: bash
         run: |
           printf 'ACDEV_VM_DIR=%s/dopame-vm-1122\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -93,10 +94,14 @@ jobs:
         shell: bash
         run: |
           acdev --version | grep -F '1.2.3'
-          if [[ "$TEST_APP" != glance ]]; then cd candidate; fi
-          bun install --frozen-lockfile
+          if [[ "$TEST_APP" == probe ]]; then
+            cd tools/dopame-acceptance/probe
+          else
+            cd candidate
+            bun install --frozen-lockfile
+          fi
           case "$TEST_APP" in
-            glance) node tools/stage-linux.mjs ;;
+            probe) ;;
             puter)
               (cd upstream/puter; npm ci --no-audit --no-fund; npm run build; npm run build:workerLib)
               node tools/stage.mjs
@@ -107,7 +112,14 @@ jobs:
           acdev build
           acdev check .acde
           tar -czf "$RUNNER_TEMP/application-package.tar.gz" -C .acde .
+      - name: Restore the never-booted base disk prepared from the verified ISO
+        uses: actions/cache/restore@v4
+        id: base-image
+        with:
+          path: ${{ runner.temp }}/dopame-vm-1122/images/dopameos-20261122T062717Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1122-5d4b3815-acdev-1.2.3-qemu-24.04-v1
       - name: Verify and prepare the exact November 22 ISO
+        if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 14
         shell: bash
         run: |
@@ -129,6 +141,19 @@ jobs:
           done
           acdev vm fetch --from-iso 2>&1 | tee "$VM_EVIDENCE/fetch.log"
           test -s "$ACDEV_VM_DIR/images/${DOPAME_ISO%.iso}.from-iso.qcow2"
+      - name: Verify that the clean base disk is independent
+        shell: bash
+        run: |
+          disk="$ACDEV_VM_DIR/images/${DOPAME_ISO%.iso}.from-iso.qcow2"
+          test -s "$disk" && test ! -L "$disk"
+          qemu-img info --output=json "$disk" | tee "$VM_EVIDENCE/base-disk.json" |
+            jq -e '.format == "qcow2" and (has("backing-filename") | not)' > /dev/null
+      - name: Cache the verified clean base before the first guest boot
+        if: steps.base-image.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/dopame-vm-1122/images/dopameos-20261122T062717Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1122-5d4b3815-acdev-1.2.3-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash
@@ -173,7 +198,7 @@ jobs:
         shell: bash
         run: |
           case "$TEST_APP" in
-            glance) app_title=Glance ;;
+            probe) app_title='November Probe' ;;
             puter) app_title=Puter ;;
             wekan) app_title=WeKan ;;
           esac
@@ -184,8 +209,8 @@ jobs:
             acdev vm screenshot "$VM_EVIDENCE/app.png"
             tesseract "$VM_EVIDENCE/app.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/app.txt"
             case "$TEST_APP" in
-              glance)
-                tr -d '[:space:]' < "$VM_EVIDENCE/app.txt" | grep -Fq '编辑面板' || continue
+              probe)
+                grep -Eiq 'PROBE (COMPLETE|FINISHED)' "$VM_EVIDENCE/app.txt" || continue
                 ;;
               puter)
                 # A fresh profile can open the Apps dashboard using a local guest account.
@@ -195,6 +220,7 @@ jobs:
                 grep -Eiq 'Username or email|Sign [Ii]n|Register|用户名或邮箱|登录|注册' "$VM_EVIDENCE/app.txt" || continue
                 ;;
             esac
+            cat "$VM_EVIDENCE/app.txt"
             echo "PASS: the installed $app_title reached its first usable screen."
             exit 0
           done

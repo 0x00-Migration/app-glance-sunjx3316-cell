@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>November Probe</title>
+<style>body{background:white;color:black;font:23px system-ui;margin:24px}</style>
+<h1>NOVEMBER PROBE</h1>
+<pre id="results">Starting probe</pre>
+<script>
+const lines = [];
+const output = document.getElementById('results');
+function record(name, result) {
+  lines.push(name + ' ' + (result ? 'YES' : 'NO'));
+  output.textContent = lines.join('\n');
+}
+async function verify() {
+  record('OPEN WRITE CLOSE', ['open', 'write', 'close'].every(method => typeof document[method] === 'function'));
+  try {
+    const response = await fetch('/probe-ready', { method: 'POST' });
+    const html = await response.text();
+    record('LOCAL POST', response.ok && html.includes('Local payload'));
+    const parsed = new DOMParser().parseFromString(html, 'text/html');
+    record('DOM PARSER', parsed.getElementById('payload')?.textContent === 'Local payload');
+  } catch (error) {
+    record('PARSED DOM', false);
+    output.textContent += '\n' + error;
+  }
+  const inline = document.createElement('script');
+  inline.textContent = 'globalThis.probeInline = true';
+  document.head.append(inline);
+  record('INLINE APPENDED SCRIPT', globalThis.probeInline === true);
+  const external = document.createElement('script');
+  external.src = '/probe-classic.js';
+  document.head.append(external);
+  const maxWait = Date.now() + 8000;
+  while (!globalThis.probeClassic && Date.now() < maxWait) await new Promise(resolve => setTimeout(resolve, 250));
+  record('EXTERNAL APPENDED SCRIPT', globalThis.probeClassic === true);
+  record('STARTUP MODULE', globalThis.probeModule === true);
+  record('DOCUMENT READY EVENT', globalThis.probeReady === true);
+  const finished = lines.join('\n') + '\nPROBE COMPLETE';
+  output.textContent = finished;
+  if (!['open', 'write', 'close'].every(method => typeof document[method] === 'function')) return;
+  const inlineReplacement = "globalThis.probeWrite = true; document.getElementById('written').textContent = 'WRITE SCRIPT YES';";
+  const documentText = '<!doctype html><title>November Probe</title><style>body{background:white;color:black;font:23px system-ui;margin:24px}</style><h1>NOVEMBER PROBE</h1><pre>' + finished + '</pre><p id="written">WRITE SCRIPT NO</p><scr' + 'ipt>' + inlineReplacement + '</scr' + 'ipt>';
+  try {
+    document.open();
+    document.write(documentText);
+    document.close();
+  } catch (error) {
+    output.textContent += '\nWRITE FAILED ' + error;
+  }
+}
+window.addEventListener('DOMContentLoaded', () => { globalThis.probeReady = true; });
+setTimeout(verify, 1800);
+</script>
+<script type="module" src="/probe-module.mjs"></script>

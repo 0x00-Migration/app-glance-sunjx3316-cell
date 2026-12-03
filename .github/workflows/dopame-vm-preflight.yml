@@ -77,22 +77,31 @@ jobs:
           "$RUNNER_TEMP/dopame-vnc/bin/pip" install --no-cache-dir 'vncdotool==1.4.2'
       - name: Check out the reviewed Puter commit
         if: matrix.app == 'puter'
+        id: puter-source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 7639712f404e8709af164e5fc1e14ab2f82df458
+          ref: 2d0ae633d59da507e4373223c66e55cd25b186b9
           path: candidate
           submodules: true
           persist-credentials: false
       - name: Check out the reviewed WeKan commit
         if: matrix.app == 'wekan'
+        id: wekan-source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
           ref: 2e817e0e5c59b9888f012a80d25f89f1db0dac2f
           path: candidate
           persist-credentials: false
+      - name: Restore the reviewed package built with acdev 1.2.3
+        uses: actions/cache/restore@v4
+        id: reviewed-package
+        with:
+          path: ${{ runner.temp }}/application-package.tar.gz
+          key: dopame-1122-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || github.sha }}
       - name: Build the reviewed application package
+        if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
         run: |
           acdev --version | grep -F '1.2.3'
@@ -119,6 +128,12 @@ jobs:
           acdev build
           acdev check .acde
           tar -czf "$RUNNER_TEMP/application-package.tar.gz" -C .acde .
+      - name: Save the checked package for repeat clean-guest tests
+        if: steps.reviewed-package.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/application-package.tar.gz
+          key: ${{ steps.reviewed-package.outputs.cache-primary-key }}
       - name: Restore the never-booted base disk prepared from the verified ISO
         uses: actions/cache/restore@v4
         id: base-image

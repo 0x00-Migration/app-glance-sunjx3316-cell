@@ -117,6 +117,24 @@ class Screen:
         button = 5 if steps > 0 else 4
         self._input("move", x, y, *(["click", button] * abs(steps)))
 
+    def choose_download(self, filename):
+        dialog = r"(?:Open|Choose File|Select File|打\s*开|选\s*择\s*文\s*件)"
+        self.wait_for(dialog, (460, 35, 800, 102), 25)
+        library = self.wait_for(r"^Downloads$|^下\s*载$", (74, 92, 218, 478), 20)
+        self.press(*library)
+        entry = self.wait_for(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (225, 130, 643, 679), 25)
+        self.press(*entry)
+        # The GTK location field can retain focus after Enter in this image.
+        # Activate the actual Open button after selecting the visible file.
+        confirm = self.find(r"Open|打\s*开", (1174, 38, 1274, 79))
+        self.press(*(confirm or (1220, 57)))
+        deadline = time.monotonic() + 25
+        while time.monotonic() < deadline:
+            if not self.find(dialog, (460, 35, 800, 102)):
+                return
+            time.sleep(1)
+        raise AssertionError("The native file chooser did not return the selected Downloads file")
+
     def guest_command(self, command):
         return subprocess.check_output(
             ["acdev", "vm", "run", "--", command], text=True, timeout=75,

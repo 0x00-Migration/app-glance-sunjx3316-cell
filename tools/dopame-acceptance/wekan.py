@@ -8,6 +8,7 @@ from pathlib import Path
 APP = (0, 66, 1280, 797)
 AUTH = (445, 210, 835, 791)
 TOOLBAR = (0, 63, 1280, 155)
+BOARD_TITLE = (80, 79, 193, 110)
 PASSWORD = "DopameQA-202612!"
 PRIMARY = "dopamecheck"
 SECONDARY = "dopameother"
@@ -115,8 +116,9 @@ def go_to_boards(screen):
 
 
 def enter_board(screen, board=BOARD):
-    screen.click_text(text(board), APP, timeout=60)
-    screen.wait_for(text(board), (80, 79, 193, 110), timeout=120)
+    if not screen.find(text(board), BOARD_TITLE):
+        screen.click_text(text(board), (268, 226, 1268, 704), timeout=60)
+        screen.wait_for(text(board), BOARD_TITLE, timeout=120)
 
 
 def create_board(screen, name):
@@ -134,7 +136,10 @@ def create_board(screen, name):
 def add_list(screen, name, previous=None):
     # The empty board shows a plus at the start of its default swimlane.
     # A populated board supplies a plus at the end of its last list header.
-    if previous is None:
+    action = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", (840, 75, 1275, 117))
+    if action is not None:
+        candidates = [action]
+    elif previous is None:
         candidates = [(28, 214), (29, 217), (32, 211), (25, 214)]
     else:
         x, y = screen.wait_for(text(previous), (0, 190, 1280, 260))
@@ -143,11 +148,13 @@ def add_list(screen, name, previous=None):
         candidates.extend((x + offset, y) for offset in (151, 170, 186, 205, 224, 241))
     save = r"^Save$|保\s*存"
     area = (0, 190, 1280, 430)
-    for x, y in candidates:
+    for number, (x, y) in enumerate(candidates):
         if x >= 1280:
             continue
         screen.press(x, y)
         time.sleep(1)
+        if number == 0:
+            screen.snapshot("wekan-list-first-press-" + name.lower().replace(" ", "-"))
         field = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", area)
         confirm = screen.find(save, area)
         if field is None and confirm is None:
@@ -189,9 +196,9 @@ def add_card(screen, column, title):
 
 def board_window(screen):
     before = screen.app_windows("WeKan")
-    action = screen.find(r"^New Window$|^新\s*窗\s*口$", (932, 78, 1012, 112))
+    action = screen.find(r"^New Window$|^新\s*窗\s*口$", (848, 78, 1170, 112))
     screen.press(*(action or (985, 96)))
-    screen.wait_for(text(BOARD), (80, 79, 193, 110), timeout=180)
+    screen.wait_for(text(BOARD), BOARD_TITLE, timeout=180)
     after = screen.app_windows("WeKan")
     if len(after) <= len(before):
         raise AssertionError("The shell did not report a second WeKan window.")
@@ -203,12 +210,6 @@ def next_window(screen):
     screen.key("alt-tab")
     time.sleep(2)
     screen.wait_for(text(BOARD), TOOLBAR, 45)
-
-
-def file_dialog(screen, filename):
-    screen.key("ctrl-l")
-    screen.type("/home/tester/Downloads/" + filename)
-    screen.key("Return")
 
 
 def check_details(screen, card, suffix, authoring):
@@ -238,7 +239,7 @@ def check_details(screen, card, suffix, authoring):
         source = screen.find(r"Computer|本机|电脑|从设备", panel)
         if source:
             screen.click(*source)
-        file_dialog(screen, filename)
+        screen.choose_download(filename)
     screen.wait_for(text(label), panel, timeout=40)
     screen.wait_for(text(checklist), panel, timeout=40)
     screen.wait_for(text(comment), panel, timeout=40)

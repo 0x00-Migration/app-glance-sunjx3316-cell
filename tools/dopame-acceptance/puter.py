@@ -32,7 +32,7 @@ TRASH = r"^(?:Trash|回\s*收\s*站)$"
 BACK_TO_FILES = r"返\s*回\s*文\s*件"
 SAVED = r"已\s*保\s*存"
 NEW_WINDOW = r"New Window|新\s*窗\s*口"
-FIXTURE_DIR = "/home/tester/puter-acceptance-inputs"
+FIXTURE_DIR = "/home/tester/Downloads"
 TEST_PASSWORD = "Ace7.paper"
 
 
@@ -197,7 +197,7 @@ def new_folder(screen, name):
 def seed_inputs(screen, payloads):
     # Seed ordinary files before using the real chooser. App storage changes
     # exclusively through Puter's visible controls.
-    steps = [f"install -d -m 700 {shlex.quote(FIXTURE_DIR)}"]
+    steps = [f"mkdir -p {shlex.quote(FIXTURE_DIR)}"]
     for name, data in payloads.items():
         encoded = base64.b64encode(data).decode("ascii")
         target = shlex.quote(f"{FIXTURE_DIR}/{name}")
@@ -207,10 +207,7 @@ def seed_inputs(screen, payloads):
 
 def upload(screen, name):
     click_file_tool(screen, "upload")
-    screen.wait_for(r"Open File|Select File|Choose File|File name|打\s*开\s*文\s*件|选\s*择\s*文\s*件|文\s*件\s*名", timeout=25)
-    screen.key("ctrl-l")
-    screen.type(f"{FIXTURE_DIR}/{name}")
-    screen.key("Return")
+    screen.choose_download(name)
     screen.wait_for(token(name), FILE_ROWS, timeout=45)
 
 

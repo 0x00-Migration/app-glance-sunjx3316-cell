@@ -46,20 +46,19 @@ jobs:
           path: ${{ runner.temp }}/glance-linux-x86_64.tar
           compression-level: 0
           retention-days: 30
-      - name: Run two independent original-server and restart checks
+      - name: Run both original-server rounds and verify each full process restart
         run: |
           export GLANCE_BIN="$PWD/.acde/web/vendor/glance"
           export GLANCE_WEB_DIR="$PWD/.acde/web"
           bun tests/integration.mjs
-          bun tests/integration.mjs
-      - name: Verify the four core steps in the native application
-        run: acdev test tests/native.e2e.ts --timeout 150000
+      - name: Run both core rounds in the native window with the same saved data
+        run: acdev test tests/native.e2e.ts --timeout 210000
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
           name: glance-native-evidence
           path: |
-            .acde/native-rss.png
+            .acde/native-round-*.png
             .acde/test-results/**/screen.png
           include-hidden-files: true
           if-no-files-found: ignore

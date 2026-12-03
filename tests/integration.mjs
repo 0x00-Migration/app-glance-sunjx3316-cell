@@ -33,7 +33,7 @@ async function launch() {
     ])
     return {
       async get(route) {
-        const response = await fetch(url + route)
+        const response = await fetch(url + route, { signal: AbortSignal.timeout(15000) })
         assert.equal(response.status, 200, await response.clone().text().then(text => text.slice(0, 500)))
         return response
       },
@@ -42,11 +42,17 @@ async function launch() {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Origin: origin },
           body: JSON.stringify(value),
+          signal: AbortSignal.timeout(15000),
         })
       },
       async close() {
-        child.kill('SIGTERM')
-        await closed
+        const killTimer = setTimeout(() => child.kill('SIGKILL'), 10000)
+        try {
+          child.kill('SIGTERM')
+          assert.deepEqual(await closed, [0, null], 'The adapter shut down cleanly')
+        } finally {
+          clearTimeout(killTimer)
+        }
       },
     }
   } catch (error) {
@@ -58,42 +64,81 @@ async function launch() {
   }
 }
 
+async function checkDashboard(app, bookmarks) {
+  const home = await (await app.get('/')).text()
+  assert.ok(home.includes('Glance 官方项目'), 'Glance rendered the default bookmarks')
+  assert.ok(home.includes('href="/feeds"'), 'Navigation has a second page')
+  assert.ok(home.includes('aria-busy="false"'), 'Rendered page is ready for the native window')
+  for (const title of bookmarks) {
+    assert.ok(home.includes(title), `Glance displayed the saved bookmark: ${title}`)
+  }
+  const rss = await (await app.get('/feeds')).text()
+  assert.ok(rss.includes('本机 RSS 验收示例'), 'Glance displayed the bundled RSS item through its own feed renderer')
+}
+
+async function checkPersistedSettings(app, expected) {
+  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'settings.json'), 'utf8')), expected)
+  const restored = await (await app.get('/__glance/api/settings')).json()
+  assert.deepEqual(restored, expected)
+  return restored
+}
+
 let app
+
+async function reopen() {
+  const previous = app
+  app = undefined
+  await previous.close()
+  app = await launch()
+}
+
 try {
   app = await launch()
-  const originalHome = await (await app.get('/')).text()
-  assert.ok(originalHome.includes('Glance 官方项目'), 'Glance rendered the default bookmarks')
-  assert.ok(originalHome.includes('href="/feeds"'), 'Navigation has a second page')
-  assert.ok(originalHome.includes('aria-busy="false"'), 'Rendered page is ready for the native window')
+  assert.ok((await (await app.get('/')).text()).includes('Glance 官方项目'))
 
   const settings = await (await app.get('/__glance/api/settings')).json()
   assert.deepEqual(settings.rss, [])
+  const firstLink = { title: '独立书签', url: 'https://example.org/guide' }
+  const secondLink = { title: '复测书签', url: 'https://example.org/retest' }
+  const group = { title: '资料分组', links: [firstLink] }
   const next = {
     ...settings,
     rss: [{ title: '离线更新', url: 'sample' }],
-    bookmarks: [...settings.bookmarks, { title: '资料分组', links: [{ title: '独立书签', url: 'https://example.org/guide' }] }],
+    bookmarks: [...settings.bookmarks, group],
   }
   assert.equal((await app.save(next, 'https://foreign.example')).status, 403)
   const save = await app.save(next)
   assert.equal(save.status, 200, await save.clone().text())
-  assert.equal((await save.json()).revision, 1)
+  const firstSaved = { ...next, revision: 1 }
+  assert.deepEqual(await save.json(), firstSaved)
   assert.equal((await app.save(next)).status, 409)
   assert.equal((await app.save({ ...next, revision: 1, rss: [{ title: '坏地址', url: 'file:///private' }] })).status, 400)
-  const rss = await (await app.get('/feeds')).text()
-  assert.ok(rss.includes('本机 RSS 验收示例'), 'Glance displayed the bundled RSS item through its own feed renderer')
-  assert.ok((await (await app.get('/home')).text()).includes('独立书签'), 'Glance displayed the new group')
-  console.log('PASS original dashboard, two pages, RSS, bookmark group, and conflicting or invalid saves')
+  await checkDashboard(app, [firstLink.title])
+  console.log('PASS round 1: original dashboard, both pages, feed, group and invalid-save checks')
 
-  await app.close()
-  app = undefined
-  app = await launch()
-  const saved = JSON.parse(await readFile(path.join(state, 'settings.json'), 'utf8'))
-  assert.deepEqual(saved, { ...next, revision: 1 })
-  assert.deepEqual(await (await app.get('/__glance/api/settings')).json(), saved)
-  assert.ok((await (await app.get('/feeds')).text()).includes('本机 RSS 验收示例'))
-  assert.ok((await (await app.get('/')).text()).includes('独立书签'))
-  console.log('PASS new process restored both the RSS setting and bookmark data')
+  await reopen()
+  const restored = await checkPersistedSettings(app, firstSaved)
+  await checkDashboard(app, [firstLink.title])
+  restored.bookmarks.find(item => item.title === group.title).links.push(secondLink)
+  const saveAgain = await app.save(restored)
+  const secondSaved = {
+    ...firstSaved,
+    revision: 2,
+    bookmarks: [...settings.bookmarks, { ...group, links: [firstLink, secondLink] }],
+  }
+  assert.equal(saveAgain.status, 200, await saveAgain.clone().text())
+  assert.deepEqual(await saveAgain.json(), secondSaved)
+  await checkDashboard(app, [firstLink.title, secondLink.title])
+  console.log('PASS round 2: restored round 1 from disk and saved another link in the same group')
+
+  await reopen()
+  await checkPersistedSettings(app, secondSaved)
+  await checkDashboard(app, [firstLink.title, secondLink.title])
+  console.log('PASS second restart: both rounds’ bookmarks and the RSS feed persisted')
 } finally {
-  if (app) await app.close()
-  await rm(state, { recursive: true, force: true })
+  try {
+    if (app) await app.close()
+  } finally {
+    await rm(state, { recursive: true, force: true })
+  }
 }

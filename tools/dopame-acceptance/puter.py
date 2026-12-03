@@ -23,6 +23,9 @@ FILES = r"^(?:Files|文\s*件)$"
 SIGNUP = r"Create (?:Free )?Account|Sign Up|创\s*建\s*(?:免\s*费\s*)?账\s*户|注\s*册"
 LOCAL = r"Use a local account|使\s*用\s*本\s*机\s*账\s*[户号]"
 LOGIN_FIELD = r"Email or Username|(?:电\s*子\s*)?邮\s*箱\s*或\s*用\s*户\s*名"
+LOGIN = r"^(?:Log In|Sign In|登\s*录)$"
+PASSWORD = r"^(?:Password|密\s*码)$"
+CONFIRM_PASSWORD = r"Confirm (?:your )?Password|确\s*认\s*密\s*码|再\s*次\s*输\s*入\s*密\s*码"
 LOG_OUT = r"^(?:Log Out|Sign Out|退\s*出\s*(?:登\s*录)?)$"
 TEMPORARY_LOGOUT = r"Save account before logging out|退\s*出\s*前\s*保\s*存\s*账\s*户"
 CLOSE_AND_LOG_OUT = r"Close Windows and Log Out|关\s*闭\s*窗\s*口\s*并\s*退\s*出"
@@ -43,6 +46,28 @@ def field(screen, label, value):
     # Puter's authentication labels are associated with their inputs.
     screen.click_text(label, AUTH)
     screen.fill(value)
+
+
+def password_field(screen, label, value):
+    x, y = screen.wait_for(label, AUTH)
+    screen.click(x, y)
+    screen.key("ctrl-a")
+    screen.type_password(value)
+    return y
+
+
+def submit_auth(screen, label, password_y, tabs, username):
+    # The form header repeats the submit caption. Search only below the
+    # final password label before using the form's ordinary keyboard order.
+    button = screen.find(label, (AUTH[0], password_y + 10, AUTH[2], AUTH[3]))
+    if button:
+        screen.click(*button)
+    else:
+        for _ in range(tabs):
+            screen.key("Tab")
+        screen.key("Return")
+    screen.wait_for(token(username), ACCOUNT_NAME, timeout=70)
+    screen.wait_for(FILES, SIDEBAR)
 
 
 def open_user_menu(screen, username=None):
@@ -84,18 +109,16 @@ def register(screen, username, password, label):
     field(screen, r"^(?:Username|用\s*户\s*名)$", username)
     screen.wait_for(rf"{re.escape(username)}\s*@\s*puter\s*\.\s*test", AUTH)
     screen.snapshot(f"puter-{label}-offline-account")
-    field(screen, r"^(?:Password|密\s*码)$", password)
-    field(screen, r"Confirm (?:your )?Password|确\s*认\s*密\s*码|再\s*次\s*输\s*入\s*密\s*码", password)
-    screen.key("Return")
-    screen.wait_for(token(username), ACCOUNT_NAME, timeout=70)
+    password_field(screen, PASSWORD, password)
+    confirm_y = password_field(screen, CONFIRM_PASSWORD, password)
+    submit_auth(screen, SIGNUP, confirm_y, 2, username)
     screen.snapshot(f"puter-{label}-registered")
 
 
 def log_in(screen, username, password, label):
     field(screen, LOGIN_FIELD, username)
-    field(screen, r"^(?:Password|密\s*码)$", password)
-    screen.key("Return")
-    screen.wait_for(token(username), ACCOUNT_NAME, timeout=70)
+    password_y = password_field(screen, PASSWORD, password)
+    submit_auth(screen, LOGIN, password_y, 3, username)
     screen.snapshot(f"puter-{label}-signed-in")
 
 
@@ -340,7 +363,7 @@ def run(screen):
     suffix = secrets.token_hex(3)
     username = f"guest{suffix}"
     alternate = f"again{suffix}"
-    password = f"LocalFiles123{suffix}"
+    password = f"LocalFiles123!{suffix}"
     first = ("EVIDENCE-A", "SOURCE-A.txt", "KEPT-A.txt", "TRASH-A.txt", "PERSISTED ALPHA")
     second = ("EVIDENCE-B", "SOURCE-B.txt", "KEPT-B.txt", "TRASH-B.txt", "PERSISTED BRAVO")
     source = "\ufeffORIGINAL UTF8\r\n本机验收\r\n".encode("utf-8")

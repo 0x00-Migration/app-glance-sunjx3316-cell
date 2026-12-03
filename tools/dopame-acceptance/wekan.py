@@ -16,8 +16,9 @@ THEME_SAMPLE = (900, 67, 990, 95)
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
 REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
-ADD_BOARD = r"Add (a )?Board|添加看板|新增看板"
-SUBMIT = r"^(Add|Create|Save|添加|新增|创建|保存|确定)$"
+ADD_BOARD = r"Add (a )?Board|添\s*加\s*看\s*板|新\s*(?:增|建)\s*看\s*板"
+SUBMIT = r"^(Add|Create|Save|添\s*加|新\s*增|创\s*建|保\s*存|确\s*定)$"
+SIGN_UP = r"^(Create Account|创\s*建\s*账\s*户)$"
 
 
 def text(value):
@@ -52,27 +53,40 @@ def register(screen, account):
         else:
             raise AssertionError("The normal WeKan registration link could not be reached.")
     screen.snapshot("wekan-register-" + account)
-    field(screen, r"^Username$|^用户名$", account)
-    field(screen, r"^(Email|Email Address|电子邮件|邮箱)$", account + "@example.invalid")
-    field(screen, r"^Password$|^密码$", PASSWORD)
-    confirm = screen.find(r"(Confirm|Again|Repeat).*(Password)|确认密码|重复密码", AUTH)
-    if confirm:
-        screen.click(*confirm)
-        screen.fill(PASSWORD)
-    screen.click_text(r"^(Register|Create Account|注\s*册)$", (450, 420, 835, 795))
+    _, y = screen.wait_for(SIGN_UP, (445, 210, 835, 510))
+    # The four real form fields are visible at these offsets below the
+    # heading in the installed original form, regardless of its scroll offset.
+    for offset, value in ((87, account), (165, account + "@example.invalid"),
+                          (241, PASSWORD), (318, PASSWORD)):
+        screen.click(632, y + offset)
+        if value == PASSWORD:
+            screen.key("ctrl-a")
+            screen.type_password(value)
+        else:
+            screen.fill(value)
+    screen.key("Return")
+    time.sleep(8)
+    if screen.find(SIGN_UP, (445, 210, 835, 510)):
+        screen.scroll(745, 610, 4)
+        screen.click_text(SIGN_UP, (480, 550, 808, 735), timeout=15)
     screen.wait_for(ADD_BOARD, APP, timeout=120)
+    screen.snapshot("wekan-registered-" + account)
 
 
 def login(screen, account):
-    field(screen, LOGIN_NAME, account)
-    field(screen, r"^Password$|^密码$", PASSWORD)
-    screen.click_text(SIGN_IN, (450, 490, 835, 790))
+    _, y = screen.wait_for(SIGN_IN, (445, 210, 835, 510))
+    screen.click(632, y + 114)
+    screen.fill(account)
+    screen.click(632, y + 191)
+    screen.key("ctrl-a")
+    screen.type_password(PASSWORD)
+    screen.click_text(SIGN_IN, (480, 540, 805, 790))
     screen.wait_for(ADD_BOARD, APP, timeout=120)
 
 
 def logout(screen, account):
     screen.click_text(text(account), TOOLBAR)
-    screen.click_text(r"Log Out|Sign Out|退出登录|注销", APP)
+    screen.click_text(r"Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销", APP)
     screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
 
 

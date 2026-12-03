@@ -91,6 +91,21 @@ class Screen:
         self.key("ctrl-a")
         self.type(text)
 
+    def type_password(self, password):
+        punctuation = {"!": "shift-1", "-": "minus"}
+        actions = []
+        for character in password:
+            if character in punctuation:
+                key = punctuation[character]
+            elif character.isascii() and character.isupper():
+                key = "shift-" + character.lower()
+            elif character.isascii() and character.isalnum():
+                key = character
+            else:
+                raise ValueError("The test password contains an unsupported keyboard symbol.")
+            actions.extend(("key", key))
+        self._input(*actions)
+
     def drag(self, start, end):
         self._input("move", *start, "mousedown", 1, "pause", 0.15,
                     "drag", *end, "pause", 0.25, "mouseup", 1)

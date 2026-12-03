@@ -128,7 +128,8 @@ class Screen:
 
     def scroll(self, x, y, steps):
         button = 5 if steps > 0 else 4
-        self._input("move", x, y, *(["click", button] * abs(steps)))
+        # Pauses keep the native guest from coalescing the RFB wheel events.
+        self._input("move", x, y, *(["click", button, "pause", 0.028] * abs(steps)))
 
     def choose_download(self, filename, fixtures):
         dialog = r"(?:Open|Choose File|Select File|打\s*开|选\s*择\s*文\s*件)"

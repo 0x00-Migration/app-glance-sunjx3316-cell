@@ -207,11 +207,11 @@ def next_window(screen, board):
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):
     # The details card scrolls independently from the surrounding board.
-    screen.scroll(850, 598, -24)
-    for _ in range(11):
+    screen.scroll(850, 598, -68)
+    for _ in range(16):
         if point := screen.find(pattern, rect):
             return point
-        screen.scroll(850, 599, 3)
+        screen.scroll(850, 599, 7)
         time.sleep(0.2)
     screen.snapshot("wekan-card-text-missing")
     raise AssertionError(f"The original card details did not show {pattern!r}")
@@ -261,10 +261,18 @@ def add_card_label(screen, suffix):
 
 def add_due_date(screen, suffix):
     day = r"(?<!\d)16(?!\d)"
-    open_card_popover(screen, (784, 311), day, (605, 300, 1070, 700))
+    screen.press(784, 311)
+    time.sleep(0.5)
+    save_rect = (441, 566, 836, 619)
+    if screen.filled_button(save_rect, PRIMARY_BUTTON, min_width=220) is None:
+        open_card_popover(screen, (784, 311), r"截\s*止\s*日\s*期|Due Date", (449, 84, 648, 122))
     screen.snapshot(f"wekan-{suffix.lower()}-due-menu")
-    screen.click_text(day, CARD_PANEL, timeout=16)
-    screen.click_text(r"^Save$|保\s*存|确\s*定", CARD_PANEL)
+    save = screen.filled_button(save_rect, PRIMARY_BUTTON, min_width=220)
+    if save is None:
+        raise AssertionError("The original calendar's Save button did not display")
+    date = screen.find(day, (470, 217, 816, 430))
+    screen.press(*(date or (589, 325)))
+    screen.press(*save)
     card_text(screen, DATE_VALUE)
 
 
@@ -312,6 +320,7 @@ def author_card_details(screen, card, suffix):
             screen.snapshot(f"wekan-{suffix.lower()}-card-{name}-incomplete")
             print(f"WeKan card {name}: {error}", flush=True)
             screen.key("Escape")
+            screen.scroll(850, 598, -68)
             if screen.find(text(card), CARD_CAPTION):
                 screen.press(925, 101)
             screen.click_text(text(card), APP, timeout=15)
@@ -338,6 +347,8 @@ def check_details(screen, card, suffix, authoring):
     screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
     screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
+    screen.scroll(850, 598, -68)
+    screen.wait_for(text(card), CARD_CAPTION, 15)
     screen.press(925, 101)
 
 

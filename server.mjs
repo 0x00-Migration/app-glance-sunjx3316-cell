@@ -40,8 +40,15 @@ const fontStyles = `@font-face{
   unicode-range:U+2E80-303F,U+31C0-31EF,U+3400-4DBF,U+4E00-9FFF,U+F900-FAFF,U+FF00-FFEF
 }
 html body,html body :is(button,input,select,textarea){font-family:system-ui,"Glance CJK",sans-serif}`
-const dashboardStyles = '<link rel="stylesheet" href="/__glance/font.css"><style>'
-  + '#page .page-loading-container,.theme-picker{display:none}</style>'
+const dashboardStyles = `<link rel="stylesheet" href="/__glance/font.css"><style>
+  #page .page-loading-container, .theme-picker { display: none; }
+  .body-content > .header-container { display: block; }
+  .body-content > .mobile-navigation, .body-content > .mobile-navigation-offset { display: none; }
+  @media (max-width: 480px) {
+    .body-content > .header-container { --header-items-gap: 1.5rem; }
+    .header-container .logo { display: none; }
+  }
+</style>`
 
 let settings
 let active
@@ -204,8 +211,6 @@ async function dashboard(worker, slug) {
     .replace(/<title>[^<]*<\/title>/, '<title>Glance</title>')
     .replace(/(<nav class="desktop-navigation[^"]*"[^>]*>)([\s\S]*?)(<\/nav>)/,
       (_, start, items, end) => start.replace('<nav ', '<nav aria-label="面板管理" ') + items + settingsLink + end)
-    .replace('<div class="mobile-navigation-page-links hide-scrollbars">',
-      '<div class="mobile-navigation-page-links hide-scrollbars">' + settingsLink)
     .replace('</head>', dashboardStyles + '</head>')
 }
 

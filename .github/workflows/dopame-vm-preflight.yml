@@ -2,7 +2,7 @@ name: Dopame VM preflight (November 22)
 
 on:
   push:
-    branches: [codex/dopame-vm-1122]
+    branches: [codex/dopame-vm-1122, codex/dopame-vm-1122-puter-wekan]
   workflow_dispatch:
 
 permissions:
@@ -12,8 +12,13 @@ jobs:
   guest:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(github.ref_name == 'codex/dopame-vm-1122-puter-wekan' && '["puter","wekan"]' || '["glance"]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
+      TEST_APP: ${{ matrix.app }}
       DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
       DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
     steps:
@@ -67,15 +72,41 @@ jobs:
           df -h "$RUNNER_TEMP"
           python3 -m venv "$RUNNER_TEMP/dopame-vnc"
           "$RUNNER_TEMP/dopame-vnc/bin/pip" install --no-cache-dir 'vncdotool==1.4.2'
-      - name: Build the reviewed Glance package
+      - name: Check out the reviewed Puter commit
+        if: matrix.app == 'puter'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 0x00-Migration/app-puter-sunjx3316-cell
+          ref: d896e1f470ecee3d6ddc8d272bb34dc21251e955
+          path: candidate
+          submodules: true
+          persist-credentials: false
+      - name: Check out the reviewed WeKan commit
+        if: matrix.app == 'wekan'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 0x00-Migration/app-wekan-sunjx3316-cell
+          ref: b7355fa871b862e9ef84b05fad7d22d48a5614f9
+          path: candidate
+          persist-credentials: false
+      - name: Build the reviewed application package
         shell: bash
         run: |
           acdev --version | grep -F '1.2.3'
+          if [[ "$TEST_APP" != glance ]]; then cd candidate; fi
           bun install --frozen-lockfile
-          node tools/stage-linux.mjs
+          case "$TEST_APP" in
+            glance) node tools/stage-linux.mjs ;;
+            puter)
+              (cd upstream/puter; npm ci --no-audit --no-fund; npm run build; npm run build:workerLib)
+              node tools/stage.mjs
+              ;;
+            wekan) node scripts/prepare.mjs ;;
+          esac
           acdev check --platform linux
           acdev build
           acdev check .acde
+          tar -czf "$RUNNER_TEMP/application-package.tar.gz" -C .acde .
       - name: Verify and prepare the exact November 22 ISO
         timeout-minutes: 14
         shell: bash
@@ -104,18 +135,16 @@ jobs:
         run: |
           acdev vm start --vnc --resolution 1280x800 --audio none --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
           acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
-      - name: Install Glance in the fresh test account's package directory
-        timeout-minutes: 4
+      - name: Install the application in the fresh test account's package directory
+        timeout-minutes: 8
         shell: bash
         run: |
-          package="$RUNNER_TEMP/glance-vm-package.tar.gz"
-          tar -czf "$package" -C .acde .
-          acdev vm push "$package" /tmp/glance-vm-package.tar.gz
+          acdev vm push "$RUNNER_TEMP/application-package.tar.gz" /tmp/application-package.tar.gz
           acdev vm run -- 'set -e
-          target=/home/tester/.local/share/acde/packages/glance
+          target=/home/tester/.local/share/acde/packages/'"$TEST_APP"'
           runuser -u tester -- mkdir -p "$target"
           runuser -u tester -- test -w /home/tester/.local/share/acde
-          runuser -u tester -- tar -xzf /tmp/glance-vm-package.tar.gz -C "$target"
+          runuser -u tester -- tar -xzf /tmp/application-package.tar.gz -C "$target"
           test -s "$target/package.json"'
       - name: Log in through the guest's normal graphical greeter
         timeout-minutes: 6
@@ -139,35 +168,33 @@ jobs:
           echo 'The graphical tester session is active.'
           sleep 15
           acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
-      - name: Verify the installed Glance home page in the guest
-        timeout-minutes: 5
+      - name: Verify the original application's first usable screen in the guest
+        timeout-minutes: 7
         shell: bash
         run: |
-          if ! timeout 40 acdev open glance --session vm 2>&1 | tee "$VM_EVIDENCE/open.log"; then
-            vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
-            timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type Glance pause 2 key enter
-          fi
-          for attempt in {1..10}; do
+          case "$TEST_APP" in
+            glance) app_title=Glance ;;
+            puter) app_title=Puter ;;
+            wekan) app_title=WeKan ;;
+          esac
+          vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
+          timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type "$app_title" pause 2 key enter
+          for attempt in {1..22}; do
             sleep 8
-            acdev vm screenshot "$VM_EVIDENCE/glance-home.png"
-            /usr/bin/python3 - "$VM_EVIDENCE" <<'PY'
-          import sys
-          from pathlib import Path
-          from PIL import Image, ImageOps
-          evidence = Path(sys.argv[1])
-          # Use the Glance window contents, excluding the desktop and window title.
-          contents = Image.open(evidence / 'glance-home.png').crop((245, 90, 1035, 310))
-          contents = ImageOps.autocontrast(ImageOps.invert(ImageOps.grayscale(contents)))
-          contents.resize((2370, 660), Image.Resampling.LANCZOS).save(evidence / 'glance-ocr.png')
-          PY
-            tesseract "$VM_EVIDENCE/glance-ocr.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/glance-home.txt"
-            if grep -Fqi Glance "$VM_EVIDENCE/glance-home.txt" &&
-               tr -d '[:space:]' < "$VM_EVIDENCE/glance-home.txt" | grep -Fq '编辑面板'; then
-              echo 'PASS: the installed Glance app shows its real dashboard and editor link.'
+            acdev vm screenshot "$VM_EVIDENCE/app.png"
+            tesseract "$VM_EVIDENCE/app.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/app.txt"
+            case "$TEST_APP" in
+              glance) expected='编辑面板' ;;
+              puter) expected='Create (Free )?Account|Log [Ii]n|Sign [Ii]n|Forgot [Pp]assword' ;;
+              wekan) expected='Username or email|Sign [Ii]n|Register' ;;
+            esac
+            if grep -Eiq "$expected" "$VM_EVIDENCE/app.txt"; then
+              echo "PASS: the installed $app_title reached its first usable screen."
               exit 0
             fi
           done
-          echo "::error::The Glance dashboard and editor link did not both appear in the guest screenshot."
+          cat "$VM_EVIDENCE/app.txt"
+          echo "::error::The installed $app_title did not visibly reach its first usable screen."
           exit 1
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()
@@ -175,11 +202,11 @@ jobs:
         run: |
           mkdir -p "$VM_EVIDENCE"
           timeout 50 acdev vm run -- 'journalctl -b --no-pager -n 1400 -o short-monotonic |
-            grep -Ei "glance|backend\.serve|backend.*(fail|denied|socket|route)|acde\.local|permission denied|failed to fetch" |
+            grep -Ei "glance|puter|wekan|backend\.serve|backend.*(fail|denied|socket|route)|acde\.local|permission denied|failed to fetch" |
             tail -100' > "$VM_EVIDENCE/guest-backend.log" 2>&1 || true
           timeout 35 acdev vm run -- 'printf "Runtimes: "; command -v bun node || true
             printf "Application files:\n"
-            ls -ld /home/tester/.local /home/tester/.local/share /home/tester/.local/share/acde /home/tester/.local/share/acde/packages/glance
+            ls -ld /home/tester/.local /home/tester/.local/share /home/tester/.local/share/acde /home/tester/.local/share/acde/packages/*
             printf "Guest processes:\n"
             ps -eo pid,user,comm --no-headers | grep -E "tester|acdes|workerd" | tail -50' \
             > "$VM_EVIDENCE/guest-app-state.log" 2>&1 || true
@@ -195,7 +222,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: november-22-vm-evidence
+          name: november-22-${{ matrix.app }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

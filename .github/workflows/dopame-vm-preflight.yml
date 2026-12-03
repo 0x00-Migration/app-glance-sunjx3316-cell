@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [puter]
+        app: [wekan]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}

@@ -89,8 +89,12 @@ def login(screen, account):
 
 
 def logout(screen, account):
-    screen.click_text(text(account), TOOLBAR)
-    screen.click_text(r"Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销", APP)
+    account_area = (1155, 66, 1280, 122)
+    screen.wait_for(text(account), account_area, timeout=12)
+    # The registered user's avatar is the actual menu button on this toolbar.
+    screen.click(1175, 95)
+    profile_menu = (900, 104, 1280, 640)
+    screen.click_text(r"Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销", profile_menu)
     screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
 
 

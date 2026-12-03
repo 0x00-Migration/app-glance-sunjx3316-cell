@@ -21,15 +21,15 @@ class Word:
     height: int
 
 
-def ocr_lines(tsv, offset=(0, 0)):
+def ocr_lines(tsv, offset=(0, 0), scale=1):
     groups = defaultdict(list)
     for row in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
         if row["level"] != "5" or not row["text"].strip():
             continue
         group = tuple(row[field] for field in ("page_num", "block_num", "par_num", "line_num"))
         groups[group].append(Word(
-            row["text"].strip(), int(row["left"]) + offset[0], int(row["top"]) + offset[1],
-            int(row["width"]), int(row["height"]),
+            row["text"].strip(), int(row["left"]) // scale + offset[0], int(row["top"]) // scale + offset[1],
+            int(row["width"]) // scale, int(row["height"]) // scale,
         ))
     return list(groups.values())
 
@@ -130,16 +130,23 @@ class Screen:
 
         target = filename
         offset = (0, 0)
+        scale = 1
         if rect is not None:
             target = self.evidence / "ocr-region.png"
             with Image.open(filename) as frame:
-                frame.crop(rect).save(target)
+                region = frame.crop(rect)
+                if region.width <= 390 or region.height <= 100:
+                    scale = 2
+                    region = region.resize(
+                        (region.width * scale, region.height * scale), Image.Resampling.BICUBIC,
+                    )
+                region.save(target)
             offset = rect[:2]
         words = subprocess.check_output(
             ["tesseract", str(target), "stdout", "--psm", "11", "-l", "eng+chi_sim", "tsv"],
             stderr=subprocess.DEVNULL, text=True, timeout=25,
         )
-        return ocr_lines(words, offset)
+        return ocr_lines(words, offset, scale)
 
     def find(self, pattern, rect=None):
         self._capture(self.last_screen)

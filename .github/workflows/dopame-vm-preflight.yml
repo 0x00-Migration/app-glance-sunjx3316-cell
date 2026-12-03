@@ -32,7 +32,7 @@ jobs:
         with:
           bun-version: 1.4.5
       - name: Install official acdev 1.2.3 and QEMU
-        timeout-minutes: 7
+        timeout-minutes: 9
         shell: bash
         run: |
           printf 'ACDEV_VM_DIR=%s/dopame-vm-1122\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
@@ -52,12 +52,31 @@ jobs:
           test -x "$libexec/acdev-agent-x86_64"
           printf 'ACDEV_DEVD=%s/acdevd-x86_64\n' "$libexec" >> "$GITHUB_ENV"
           apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
-          timeout 100 sudo apt-get "${apt_options[@]}" update -qq ||
+          host_packages=(qemu-system-x86 qemu-utils ovmf acl python3-venv python3-pil
+            tesseract-ocr tesseract-ocr-chi-sim mesa-vulkan-drivers libfontconfig1
+            libgstreamer-plugins-base1.0-0 libgstreamer1.0-0 libpipewire-0.3-0t64)
+          timeout 75 sudo apt-get "${apt_options[@]}" update -qq ||
             echo "Runner package index refresh stalled; trying the installed index."
-          timeout 210 sudo apt-get "${apt_options[@]}" install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl python3-venv python3-pil \
-            tesseract-ocr tesseract-ocr-chi-sim \
-            mesa-vulkan-drivers libfontconfig1 libgstreamer-plugins-base1.0-0 \
-            libgstreamer1.0-0 libpipewire-0.3-0t64
+          if ! timeout 115 sudo apt-get "${apt_options[@]}" install -y --no-install-recommends "${host_packages[@]}"; then
+            echo "Hosted mirror did not answer; switching the test runner to Ubuntu's official archives."
+            source_list="$RUNNER_TEMP/dopame-ubuntu.sources"
+            cat > "$source_list" <<'EOF'
+          Types: deb
+          URIs: https://archive.ubuntu.com/ubuntu/
+          Suites: noble noble-updates noble-backports
+          Components: main universe restricted multiverse
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+
+          Types: deb
+          URIs: https://security.ubuntu.com/ubuntu/
+          Suites: noble-security
+          Components: main universe restricted multiverse
+          Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg
+          EOF
+            archive_options=("${apt_options[@]}" -o "Dir::Etc::sourcelist=$source_list" -o Dir::Etc::sourceparts=-)
+            timeout 100 sudo apt-get "${archive_options[@]}" update -qq
+            timeout 170 sudo apt-get "${archive_options[@]}" install -y --no-install-recommends "${host_packages[@]}"
+          fi
           qemu-system-x86_64 --version
           if [[ ! -c /dev/kvm ]]; then
             if grep -qw vmx /proc/cpuinfo; then sudo modprobe kvm_intel || true; fi

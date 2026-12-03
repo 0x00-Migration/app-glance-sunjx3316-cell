@@ -140,60 +140,33 @@ def create_board(screen, name):
 
 
 def add_list(screen, name, previous=None):
-    # The empty board shows a plus at the start of its default swimlane.
-    # A populated board supplies a plus at the end of its last list header.
-    action = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", (840, 75, 1275, 117))
-    if action is not None:
-        candidates = [action]
-    elif previous is None:
-        candidates = [(28, 214), (29, 217), (32, 211), (25, 214)]
-    else:
-        x, y = screen.wait_for(text(previous), (0, 190, 1280, 260))
-        nearby = screen.locate_wekan_add_list(x, y)
-        candidates = [(nearby, y)] if nearby is not None else []
-        candidates.extend((x + offset, y) for offset in (151, 170, 186, 205, 224, 241))
+    # This toolbar action opens and focuses WeKan's original list composer.
+    add = r"Add (?:a )?List|添\s*加\s*列\s*表"
     save = r"^Save$|保\s*存"
     area = (0, 190, 1280, 430)
-    for number, (x, y) in enumerate(candidates):
-        if x >= 1280:
-            continue
-        screen.press(x, y)
-        time.sleep(1)
-        if number == 0:
-            screen.snapshot("wekan-list-first-press-" + name.lower().replace(" ", "-"))
-        field = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", area)
-        confirm = screen.find(save, area)
-        if field is None and confirm is None:
-            screen.key("Return")
-            time.sleep(0.7)
-            field = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", area)
-            confirm = screen.find(save, area)
-            if field is None and confirm is None:
-                continue
-        screen.snapshot("wekan-list-composer-" + name.lower().replace(" ", "-"))
-        if field is not None:
-            screen.press(*field)
-        screen.fill(name)
-        candidate = screen.wait_for(text(name), area, 10)
-        if confirm is None:
-            confirm = screen.wait_for(save, area, 12)
-        screen.press(*confirm)
-        button_x, button_y = confirm
-        button_area = (max(0, button_x - 48), button_y - 14, min(1280, button_x + 48), button_y + 14)
-        time.sleep(0.7)
-        if screen.find(save, button_area):
-            # Some native engines give lane panning the initial mouse event.
-            # From the text field, ordinary keyboard focus reaches Save.
-            screen.press(*candidate)
-            for _ in range(1 if previous is None else 2):
-                screen.key("Tab")
-            screen.key("space")
-        if screen.find(save, button_area):
-            raise AssertionError(f"The original form did not submit list {name}")
-        screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
-        screen.snapshot("wekan-list-created-" + name.lower().replace(" ", "-"))
-        return
-    raise AssertionError(f"The native swimlane add-list editor did not open for {name}")
+    label = name.lower().replace(" ", "-")
+    action = screen.find(add, (1015, 80, 1095, 117))
+    screen.press(*(action or (1056, 96)))
+    time.sleep(1)
+    screen.snapshot("wekan-list-first-press-" + label)
+    screen.wait_for(rf"(?:{add})|(?:{save})", area, 12)
+    screen.fill(name)
+    candidate = screen.wait_for(text(name), area, 10)
+    confirm = screen.wait_for(save, area, 12)
+    screen.press(*confirm)
+    x, y = confirm
+    button_area = (max(0, x - 48), y - 14, min(1280, x + 48), y + 14)
+    time.sleep(0.7)
+    if screen.find(save, button_area):
+        # Use the existing keyboard order if list panning takes the click.
+        screen.press(*candidate)
+        for _ in range(1 if previous is None else 2):
+            screen.key("Tab")
+        screen.key("space")
+    if screen.find(save, button_area):
+        raise AssertionError(f"The original form did not submit list {name}")
+    screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
+    screen.snapshot("wekan-list-created-" + label)
 
 
 def column_region(screen, column):
@@ -264,8 +237,7 @@ def check_details(screen, card, suffix, authoring):
     screen.wait_for(text(filename), panel, timeout=60)
     screen.wait_for(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d", panel, timeout=20)
     screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
-    screen.click_text(text(filename), panel)
-    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), APP)
+    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), panel)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
     screen.key("Escape")
     screen.key("Escape")

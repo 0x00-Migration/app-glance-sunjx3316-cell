@@ -29,7 +29,6 @@ LOG_OUT = r"^(?:Log Out|Sign Out|退\s*出\s*(?:登\s*录)?)$"
 TEMPORARY_LOGOUT = r"Save account before logging out|退\s*出\s*前\s*保\s*存\s*账\s*户"
 CLOSE_AND_LOG_OUT = r"Close Windows and Log Out|关\s*闭\s*窗\s*口\s*并\s*退\s*出"
 TRASH = r"^(?:Trash|回\s*收\s*站)$"
-BACK_TO_FILES = r"返\s*回\s*文\s*件"
 SAVED = r"已\s*保\s*存"
 NEW_WINDOW = r"New Window|新\s*窗\s*口"
 FIXTURE_DIR = "/home/tester/Downloads"
@@ -213,20 +212,22 @@ def upload(screen, name):
 
 def open_editor(screen, name):
     screen.double_click(*screen.wait_for(token(name), FILE_ROWS))
-    screen.wait_for(BACK_TO_FILES, APP, timeout=40)
-    screen.wait_for(token(name), APP)
+    screen.wait_for(token(name), (267, 123, 814, 168), timeout=40)
+    screen.wait_for(r"ORIGINAL\s+UTF8", (265, 235, 725, 325), timeout=15)
 
 
 def back_to_files(screen, name):
-    screen.click_text(BACK_TO_FILES, APP)
+    # The original editor's Return to Files control is next to Save.
+    screen.press(894, 131)
+    screen.wait_for(NEW_WINDOW, TOOLBAR)
     screen.wait_for(token(name), FILE_ROWS)
 
 
 def edit(screen, name, marker, label):
     open_editor(screen, name)
     type_at_text_end(screen, marker, APP)
-    screen.key("ctrl-s")
-    screen.wait_for(SAVED, (250, 145, 1010, 320), timeout=30)
+    screen.press(976, 131)
+    screen.wait_for(SAVED, (264, 176, 510, 219), timeout=22)
     screen.wait_for(re.escape(marker), APP)
     screen.snapshot(f"puter-{label}-saved-editor")
     back_to_files(screen, name)

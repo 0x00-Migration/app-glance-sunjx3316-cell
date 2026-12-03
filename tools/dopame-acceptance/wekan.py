@@ -301,11 +301,20 @@ def add_checklist(screen, suffix):
     _, y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-location")
     plus = screen.gray_plus((463, y + 20, 518, min(705, y + 76)))
-    screen.press(*(plus or (484, y + 36)))
+    px, py = plus or (484, y + 36)
+    screen.press(px, py)
     time.sleep(0.8)
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-activated")
     actions = (458, y + 57, 680, min(705, y + 211))
     save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
+    if save is None:
+        for _ in range(28):
+            if screen.has_keyboard_focus((px - 18, py - 15, px + 20, py + 16)):
+                screen.key("Return")
+                time.sleep(0.6)
+                save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
+                break
+            screen.key("Tab")
     if save is None:
         raise AssertionError("The original checklist editor did not show its Save button")
     focus_area = (454, min(704, y + 8), 943, min(705, y + 175))
@@ -446,7 +455,23 @@ def round_board(screen, board, suffix):
     if screen.find(text(review), column_region(screen, todo)):
         raise AssertionError("The second window still shows the moved card in the source column.")
     screen.snapshot(f"wekan-{suffix.lower()}-second-window-moved-card")
-    check_details(screen, review, suffix, authoring=True)
+    try:
+        check_details(screen, review, suffix, authoring=True)
+    except Exception:
+        # A separate detail can fail while the applied label still supports a
+        # real filter and the board can independently persist its settings.
+        screen.scroll(850, 598, -68)
+        if screen.find(text(review), CARD_CAPTION):
+            screen.press(925, 101)
+        try:
+            screen.snapshot(f"wekan-{suffix.lower()}-filter-before-independent-check")
+            test_filter(screen, suffix)
+            print(f"PASS WeKan independent label filter for {board}", flush=True)
+            set_board_color(screen)
+            print(f"PASS WeKan independent board color for {board}", flush=True)
+        except Exception as evidence_error:
+            print(f"WeKan independent filter/settings stopped: {evidence_error}", flush=True)
+        raise
     test_filter(screen, suffix)
 
 

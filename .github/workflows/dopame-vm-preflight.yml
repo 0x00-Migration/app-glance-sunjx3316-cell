@@ -1,0 +1,103 @@
+name: Dopame VM preflight (November 22)
+
+on:
+  push:
+    branches: [codex/dopame-vm-1122]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      ACDEV_VM_DIR: ${{ runner.temp }}/dopame-vm-1122
+      VM_EVIDENCE: ${{ runner.temp }}/dopame-vm-evidence
+      DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
+      DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.19.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: 1.4.5
+      - name: Install official acdev 1.2.3 and QEMU
+        shell: bash
+        run: |
+          mkdir -p "$VM_EVIDENCE"
+          bash tools/install-acdev-1.2.3.sh
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf
+          qemu-system-x86_64 --version
+          printf 'KVM access: '
+          if [[ -r /dev/kvm && -w /dev/kvm ]]; then printf 'yes\n'; else printf 'no (TCG fallback)\n'; fi
+          df -h "$RUNNER_TEMP"
+      - name: Build the reviewed Glance package
+        shell: bash
+        run: |
+          acdev --version | grep -F '1.2.3'
+          bun install --frozen-lockfile
+          node tools/stage-linux.mjs
+          acdev check --platform linux
+          acdev build
+          acdev check .acde
+      - name: Verify and prepare the exact November 22 ISO
+        timeout-minutes: 19
+        shell: bash
+        run: |
+          mkdir -p "$ACDEV_VM_DIR/images"
+          curl --fail --location --retry 3 --silent --show-error \
+            "https://dl.0x00.community/iso/$DOPAME_ISO" \
+            --output "$ACDEV_VM_DIR/images/$DOPAME_ISO"
+          printf '%s  %s\n' "$DOPAME_ISO_SHA256" "$ACDEV_VM_DIR/images/$DOPAME_ISO" | sha256sum --check
+
+          pointer_dir=$(mktemp -d "$RUNNER_TEMP/dopame-iso-pointer.XXXXXX")
+          printf '%s\n' "$DOPAME_ISO" > "$pointer_dir/latest"
+          python3 -m http.server 17623 --bind 127.0.0.1 --directory "$pointer_dir" > "$VM_EVIDENCE/pointer.log" 2>&1 &
+          pointer_pid=$!
+          trap 'kill "$pointer_pid" 2>/dev/null || true' EXIT
+          export ACDEV_VM_DIST=http://127.0.0.1:17623
+          for attempt in {1..12}; do
+            if curl --silent --fail --output /dev/null "$ACDEV_VM_DIST/latest"; then break; fi
+            sleep 1
+          done
+          acdev vm fetch --from-iso 2>&1 | tee "$VM_EVIDENCE/fetch.log"
+          test -s "$ACDEV_VM_DIR/images/${DOPAME_ISO%.iso}.from-iso.qcow2"
+      - name: Boot and provision a clean test guest
+        timeout-minutes: 9
+        shell: bash
+        run: |
+          acdev vm start --headless --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
+          acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
+      - name: Check the guest login and desktop
+        timeout-minutes: 6
+        shell: bash
+        run: acdev vm smoke 2>&1 | tee "$VM_EVIDENCE/smoke.log"
+      - name: Run the two Glance core rounds in the actual guest
+        timeout-minutes: 8
+        shell: bash
+        run: acdev test --vm tests/native.e2e.ts --timeout 210000 2>&1 | tee "$VM_EVIDENCE/glance.log"
+      - name: Capture the guest screen and stop the VM
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$VM_EVIDENCE"
+          timeout 20 acdev vm status > "$VM_EVIDENCE/status.log" 2>&1 || true
+          timeout 20 acdev vm screenshot "$VM_EVIDENCE/guest.png" >> "$VM_EVIDENCE/status.log" 2>&1 || true
+          timeout 45 acdev vm stop >> "$VM_EVIDENCE/status.log" 2>&1 || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: november-22-vm-evidence
+          path: |
+            ${{ runner.temp }}/dopame-vm-evidence
+            .acde/native-round-*.png
+            .acde/test-results/**/screen.png
+          include-hidden-files: true
+          retention-days: 7

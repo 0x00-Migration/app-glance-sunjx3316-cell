@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [puter]
+        app: [puter, wekan]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -148,6 +148,8 @@ jobs:
           test -s "$disk" && test ! -L "$disk"
           qemu-img info --output=json "$disk" | tee "$VM_EVIDENCE/base-disk.json" |
             jq -e '.format == "qcow2" and (has("backing-filename") | not)' > /dev/null
+          # acdev fetch creates this selector; a cache restore only restores the disk.
+          ln -sfn "$(basename "$disk")" "$ACDEV_VM_DIR/images/latest.qcow2"
       - name: Cache the verified clean base before the first guest boot
         if: steps.base-image.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4

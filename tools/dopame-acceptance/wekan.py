@@ -39,6 +39,13 @@ def board_title(value):
     return text(value.split(maxsplit=1)[0])
 
 
+def fixture_card(role, suffix):
+    # Short all-caps titles avoid confusing small glyphs on the second board.
+    if suffix == "Second":
+        return f"{role.upper()} TWO"
+    return f"{role} {suffix}"
+
+
 def register(screen, account):
     screen.wait_for(LOGIN_NAME, AUTH, timeout=90)
     for _ in range(4):
@@ -427,11 +434,12 @@ def check_details(screen, card, suffix, authoring):
 
 def test_filter(screen, suffix):
     mark = "Label " + suffix
-    review = "Review " + suffix
-    control = "Control " + suffix
+    review = fixture_card("Review", suffix)
+    control = fixture_card("Control", suffix)
     cards = (232, 301, 435, 699)
     side = (871, 219, 1275, 692)
-    screen.press(778, 96)
+    toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
+    screen.press(*(toggle or (778, 96)))
     for _ in range(15):
         if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=36):
             break
@@ -457,7 +465,8 @@ def test_filter(screen, suffix):
 
 def round_board(screen, board, suffix):
     todo, done = f"Inbox {suffix}", f"Done {suffix}"
-    review, control = f"Review {suffix}", f"Control {suffix}"
+    review = fixture_card("Review", suffix)
+    control = fixture_card("Control", suffix)
     add_list(screen, todo)
     add_list(screen, done)
     add_card(screen, done, control)
@@ -528,17 +537,19 @@ def reopen(screen, boards):
     if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
     for index, (board, suffix, expected_theme) in enumerate(boards):
-        if index or (screen.find(board_title(SECOND_BOARD), BOARD_TITLE) and board == BOARD):
+        other = SECOND_BOARD if board == BOARD else BOARD
+        if index or screen.find(board_title(other), BOARD_TITLE):
             go_to_boards(screen)
         enter_board(screen, board)
         if screen.dominant_color(THEME_SAMPLE) != expected_theme:
             raise AssertionError(f"The saved WeKan colour changed after closing all windows for {board}.")
         done = column_region(screen, "Done " + suffix)
-        screen.wait_for(text("Review " + suffix), done, 45)
-        screen.wait_for(text("Control " + suffix), done, 45)
-        if screen.find(text("Review " + suffix), column_region(screen, "Inbox " + suffix)):
+        review = fixture_card("Review", suffix)
+        screen.wait_for(text(review), done, 45)
+        screen.wait_for(text(fixture_card("Control", suffix)), done, 45)
+        if screen.find(text(review), column_region(screen, "Inbox " + suffix)):
             raise AssertionError(f"The moved WeKan card returned to its previous list for {board}.")
-        check_details(screen, "Review " + suffix, suffix, authoring=False)
+        check_details(screen, review, suffix, authoring=False)
         screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
 
 

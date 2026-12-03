@@ -93,8 +93,18 @@ def logout(screen, account):
     screen.wait_for(text(account), account_area, timeout=12)
     # The registered user's avatar is the actual menu button on this toolbar.
     screen.click(1175, 95)
-    profile_menu = (900, 104, 1280, 640)
-    screen.click_text(r"Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销", profile_menu)
+    screen.wait_for(r"Member Settings|成\s*员\s*设\s*置", (40, 75, 355, 126), timeout=15)
+    profile_menu = (50, 122, 600, 699)
+    signout = r"^(?:Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销)$"
+    for _ in range(7):
+        command = screen.find(signout, profile_menu)
+        if command:
+            screen.click(*command)
+            break
+        screen.scroll(222, 595, 6)
+        time.sleep(0.5)
+    else:
+        raise AssertionError("The member-settings menu did not reveal the sign-out action.")
     screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
 
 

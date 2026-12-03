@@ -8,7 +8,7 @@ async function navigation(action: () => Promise<unknown>) {
   }
 }
 
-test('runs both native dashboard rounds against the same saved feed and bookmark group', async ({ app: window }) => {
+test('runs both native dashboard rounds at the default Dopame window size', { size: [800, 600] }, async ({ app: window }) => {
   if (!window) throw new Error('Glance native window did not open')
   const app = window
 
@@ -51,6 +51,9 @@ test('runs both native dashboard rounds against the same saved feed and bookmark
   }
 
   await link('Glance 官方项目').waitFor({ timeout: 35000 })
+  for (const name of ['首页', '订阅', '编辑面板']) {
+    await expect(menu.getByRole('link', { name, exact: true })).toBeInViewport()
+  }
   await openSettings()
   await expect(savedFeed).toHaveCount(0, { timeout: 25000 })
   await button('使用内置示例').click()

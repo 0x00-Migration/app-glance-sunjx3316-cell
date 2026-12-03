@@ -246,15 +246,24 @@ def add_card_label(screen, suffix):
     open_card_popover(screen, (477, 208), create_label, CARD_PANEL)
     screen.snapshot(f"wekan-{suffix.lower()}-label-menu")
     screen.click_text(create_label, CARD_PANEL, timeout=16)
-    name_x, name_y = screen.wait_for(r"^Name$|名\s*称|标\s*签\s*名\s*称", CARD_PANEL)
-    screen.press(name_x + 45, name_y + 34)
+    form = (461, 149, 819, 244)
+    if not screen.has_keyboard_focus(form, minimum=105):
+        screen.press(522, 181)
+    if not screen.has_keyboard_focus(form, minimum=105):
+        raise AssertionError("The original label name field did not focus")
     screen.fill(label)
-    create = screen.find(SUBMIT, CARD_PANEL) or screen.filled_button(CARD_PANEL, PRIMARY_BUTTON, min_width=45)
+    screen.press(550, 286)
+    create = screen.filled_button((468, 597, 647, 656), PRIMARY_BUTTON, min_width=60)
     if create is None:
         raise AssertionError("The original label editor did not display its create button")
     screen.press(*create)
-    if not screen.find(text(label), (445, 169, 930, 237)):
-        screen.click_text(text(label), CARD_PANEL)
+    time.sleep(0.8)
+    screen.snapshot(f"wekan-{suffix.lower()}-label-created")
+    choice = screen.find(text(label), (466, 119, 818, 191))
+    if choice is not None:
+        screen.press(*choice)
+    elif not screen.find(text(label), (451, 193, 642, 239)):
+        screen.press(546, 145)
     screen.press(905, 245)
     card_text(screen, text(label))
 
@@ -338,17 +347,20 @@ def author_card_details(screen, card, suffix):
             print(f"WeKan card {name}: {error}", flush=True)
             screen.key("Escape")
             screen.scroll(850, 598, -68)
-            if screen.find(text(card), CARD_CAPTION):
-                screen.press(925, 101)
-            screen.click_text(text(card), APP, timeout=15)
-            screen.wait_for(text(card), CARD_CAPTION, 15)
+            if not screen.find(text(card), CARD_CAPTION):
+                open_card_details(screen, card, suffix)
     if errors:
         raise AssertionError("Incomplete WeKan card detail checks: " + ", ".join(errors))
 
 
-def check_details(screen, card, suffix, authoring):
-    screen.click_text(text(card), APP)
+def open_card_details(screen, card, suffix):
+    point = screen.wait_for(text(card), column_region(screen, "Done " + suffix), 25)
+    screen.press(*point)
     screen.wait_for(text(card), CARD_CAPTION, 18)
+
+
+def check_details(screen, card, suffix, authoring):
+    open_card_details(screen, card, suffix)
     if authoring:
         screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
         author_card_details(screen, card, suffix)

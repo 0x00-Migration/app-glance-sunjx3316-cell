@@ -86,7 +86,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: b7355fa871b862e9ef84b05fad7d22d48a5614f9
+          ref: 84c3a20402279b6c7537cb22d7b05139fe2b2347
           path: candidate
           persist-credentials: false
       - name: Build the reviewed application package
@@ -184,14 +184,19 @@ jobs:
             acdev vm screenshot "$VM_EVIDENCE/app.png"
             tesseract "$VM_EVIDENCE/app.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/app.txt"
             case "$TEST_APP" in
-              glance) expected='编辑面板' ;;
-              puter) expected='Create (Free )?Account|Log [Ii]n|Sign [Ii]n|Forgot [Pp]assword' ;;
-              wekan) expected='Username or email|Sign [Ii]n|Register' ;;
+              glance)
+                tr -d '[:space:]' < "$VM_EVIDENCE/app.txt" | grep -Fq '编辑面板' || continue
+                ;;
+              puter)
+                # A fresh profile can open the Apps dashboard using a local guest account.
+                grep -Fqi 'Files' "$VM_EVIDENCE/app.txt" && grep -Fqi 'Add an app' "$VM_EVIDENCE/app.txt" || continue
+                ;;
+              wekan)
+                grep -Eiq 'Username or email|Sign [Ii]n|Register|用户名或邮箱|登录|注册' "$VM_EVIDENCE/app.txt" || continue
+                ;;
             esac
-            if grep -Eiq "$expected" "$VM_EVIDENCE/app.txt"; then
-              echo "PASS: the installed $app_title reached its first usable screen."
-              exit 0
-            fi
+            echo "PASS: the installed $app_title reached its first usable screen."
+            exit 0
           done
           cat "$VM_EVIDENCE/app.txt"
           echo "::error::The installed $app_title did not visibly reach its first usable screen."
@@ -203,7 +208,8 @@ jobs:
           mkdir -p "$VM_EVIDENCE"
           timeout 50 acdev vm run -- 'journalctl -b --no-pager -n 1400 -o short-monotonic |
             grep -Ei "glance|puter|wekan|backend\.serve|backend.*(fail|denied|socket|route)|acde\.local|permission denied|failed to fetch" |
-            tail -100' > "$VM_EVIDENCE/guest-backend.log" 2>&1 || true
+            tail -120' 2>&1 |
+            sed -E 's/(password for admin is:|Password:).*/\1 [redacted]/I' > "$VM_EVIDENCE/guest-backend.log" || true
           timeout 35 acdev vm run -- 'printf "Runtimes: "; command -v bun node || true
             printf "Application files:\n"
             ls -ld /home/tester/.local /home/tester/.local/share /home/tester/.local/share/acde /home/tester/.local/share/acde/packages/*

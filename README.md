@@ -31,13 +31,13 @@
 
 ## 自动化验证范围
 
-GitHub Actions 在 Ubuntu x86-64 使用固定的 `acdev 0.1.3` 原生运行时。原生测试在同一个窗口中执行两轮界面操作，第二轮先检查已保存的 RSS 和书签分组，再为原分组添加一条书签。集成测试另行完整退出并重启适配层和原版 Glance 进程两次，沿用同一个数据目录，核对两轮的设置文件和渲染结果。集成测试也覆盖跨来源请求、无效配置和保存版本冲突。
+GitHub Actions 在 Ubuntu x86-64 使用固定的 `acdev 1.2.3` 原生运行时。原生测试在同一个窗口中执行两轮界面操作，第二轮先检查已保存的 RSS 和书签分组，再为原分组添加一条书签。集成测试另行完整退出并重启适配层和原版 Glance 进程两次，沿用同一个数据目录，核对两轮的设置文件和渲染结果。集成测试也覆盖跨来源请求、无效配置和保存版本冲突。
 
-活动 FAQ 建议使用 2.0.7。评委使用的干净 Dopame OS 上的图形安装和应用窗口关闭后重开，需按上面的步骤在评审环境核验。[活动 FAQ](https://0x00.community/zh-CN/events/star-hunter/) · [构建与测试记录](https://github.com/0x00-Migration/app-glance-sunjx3316-cell/actions/workflows/check.yml)
+活动 FAQ 第 15 问推荐使用 acdev 1.2.3 稳定版。评委使用的干净 Dopame OS 上的图形安装和应用窗口关闭后重开，需按上面的步骤在评审环境核验。[活动 FAQ](https://0x00.community/zh-CN/events/star-hunter/) · [构建与测试记录](https://github.com/0x00-Migration/app-glance-sunjx3316-cell/actions/workflows/check.yml)
 
 ## 从源码构建
 
-Linux x86-64 构建机使用 Node.js 24、Bun 1.4.5 和 acdev 0.1.3。
+Linux x86-64 构建机使用 Node.js 24、Bun 1.4.5 和 acdev 1.2.3。
 
 ```sh
 bun install --frozen-lockfile
@@ -45,7 +45,7 @@ node tools/stage-linux.mjs
 acdev check --platform linux
 acdev build
 node --test tests/config.test.mjs
-bun tests/integration.mjs
+GLANCE_BIN="$PWD/.acde/web/vendor/glance" GLANCE_WEB_DIR="$PWD/.acde/web" bun tests/integration.mjs
 acdev test tests/native.e2e.ts --timeout 210000
 ```
 

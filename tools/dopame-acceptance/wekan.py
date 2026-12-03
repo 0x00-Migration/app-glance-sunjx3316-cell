@@ -279,7 +279,15 @@ def add_due_date(screen, suffix):
 def add_checklist(screen, suffix):
     checklist = "Checklist " + suffix
     _, y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
-    screen.press(477, y + 38)
+    screen.snapshot(f"wekan-{suffix.lower()}-checklist-location")
+    focus_area = (454, min(704, y + 8), 943, min(705, y + 175))
+    for offset in (38, 55, 74):
+        screen.press(477, y + offset)
+        time.sleep(0.3)
+        if screen.has_keyboard_focus(focus_area, minimum=105):
+            break
+    else:
+        raise AssertionError("The original checklist text area did not take keyboard focus")
     screen.fill(checklist)
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-form")
     card_submit(screen, y + 48, y + 230, SUBMIT)
@@ -289,7 +297,15 @@ def add_checklist(screen, suffix):
 def post_comment(screen, suffix):
     comment = "Comment " + suffix
     _, y = card_text(screen, r"Comments|评\s*论", (470, 135, 630, 555))
-    screen.press(607, y + 58)
+    screen.snapshot(f"wekan-{suffix.lower()}-comment-location")
+    focus_area = (453, min(704, y + 8), 946, min(705, y + 180))
+    for offset in (54, 75, 96):
+        screen.press(607, y + offset)
+        time.sleep(0.3)
+        if screen.has_keyboard_focus(focus_area, minimum=105):
+            break
+    else:
+        raise AssertionError("The original comment text area did not take keyboard focus")
     screen.fill(comment)
     screen.snapshot(f"wekan-{suffix.lower()}-comment-form")
     card_submit(screen, y + 31, y + 190, r"^(Send|Add|Comment|保存|发送|评论|添加)$")
@@ -299,6 +315,7 @@ def post_comment(screen, suffix):
 def attach_image(screen, suffix):
     filename = f"proof-{suffix.lower()}.png"
     _, y = card_text(screen, r"Attachments|附\s*件", (470, 135, 630, 564))
+    screen.snapshot(f"wekan-{suffix.lower()}-attachment-location")
     screen.press(477, y + 38)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
     screen.click_text(r"Computer|本\s*机|电\s*脑|从\s*设\s*备", CARD_PANEL, timeout=16)

@@ -297,11 +297,10 @@ class Screen:
         for _ in range(8):
             if not self.app_windows(title):
                 return
-            self._capture(self.last_screen)
-            title_position = match_position(
-                self._ocr(self.last_screen, (0, 34, 1280, 105)),
-                rf"^{re.escape(title)}(?:\s+-\s+.+)?$",
-            )
+            caption = rf"^{re.escape(title)}(?:\s+-\s+.+)?$"
+            title_position = self.find(caption, (578, 35, 702, 88))
+            if title_position is None:
+                title_position = self.find(caption, (0, 34, 1280, 105))
             if title_position is None:
                 self.snapshot("close-window-not-visible")
                 raise AssertionError(f"The journal reports an open {title} window, but its title bar is not visible.")
@@ -320,6 +319,6 @@ class Screen:
                     self.snapshot("close-control-missing")
                     raise AssertionError(f"No close control in the {title} title bar")
                 x, y = candidates[len(candidates) // 2]
-            self.click(x, y)
+            self.press(x, y)
             time.sleep(2)
         raise AssertionError(f"{title} still has visible windows after repeated closes")

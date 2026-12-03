@@ -29,7 +29,7 @@ CONFIRM_PASSWORD = r"Confirm (?:your )?Password|确\s*认\s*密\s*码|再\s*次\
 LOG_OUT = r"^(?:Log Out|Sign Out|退\s*出\s*(?:登\s*录)?)$"
 TEMPORARY_LOGOUT = r"Save account before logging out|退\s*出\s*前\s*保\s*存\s*账\s*户"
 CLOSE_AND_LOG_OUT = r"Close Windows and Log Out|关\s*闭\s*窗\s*口\s*并\s*退\s*出"
-TRASH = r"^(?:Trash|回\s*收\s*站)$"
+TRASH = r"\bTrash\b|回\s*收\s*站"
 SAVED = r"已\s*保\s*存"
 NEW_WINDOW = r"New Window|新\s*窗\s*口"
 FIXTURE_DIR = "/home/tester/Downloads"
@@ -296,16 +296,16 @@ def wait_absent(screen, pattern, rect, timeout=25):
 
 def check_view(screen, name):
     list_headers = r"^(?:Name|名\s*称)$"
-    headers = (480, 125, 1040, 170)
+    headers = (495, 137, 594, 168)
+    screen.wait_for(NEW_WINDOW, TOOLBAR)
     if name == "list":
         screen.wait_for(list_headers, headers)
     else:
         wait_absent(screen, list_headers, headers)
-    screen.wait_for(TRASH, (245, 330, 720, 690))
 
 
 def set_view(screen, name):
-    if name == "list" and screen.find(r"^(?:Name|名\s*称)$", (480, 126, 1040, 165)):
+    if name == "list" and screen.find(r"^(?:Name|名\s*称)$", (495, 137, 594, 168)):
         return
     click_file_tool(screen, "view")
     options = {
@@ -317,12 +317,13 @@ def set_view(screen, name):
 
 
 def reopen(screen, username, password, label):
-    screen.wait_for(r"^Puter$", (240, 34, 1040, 90))
+    caption = (575, 57, 705, 88)
+    screen.wait_for(r"^Puter$", caption)
     screen.close_app("Puter")
-    wait_absent(screen, r"^Puter$", (240, 34, 1040, 90))
+    wait_absent(screen, r"^Puter$", caption)
     screen.snapshot(f"puter-{label}-closed")
     screen.open_app("Puter")
-    screen.wait_for(r"^Puter$", (240, 34, 1040, 90))
+    screen.wait_for(r"^Puter$", caption)
     screen.wait_for(rf"(?:{FILES})|(?:{LOGIN_FIELD})|(?:{NEW_WINDOW})|Search apps|Add an app", APP, timeout=180)
     login = screen.find(LOGIN_FIELD, AUTH)
     if not login:
@@ -336,8 +337,9 @@ def reopen(screen, username, password, label):
 
 
 def check_trash(screen, names, label):
-    screen.click_text(TRASH, (245, 330, 720, 690))
-    screen.wait_for(TRASH, TOOLBAR)
+    trash = screen.find(TRASH, (303, 627, 407, 672))
+    screen.press(*(trash or (324, 651)))
+    screen.wait_for(TRASH, (588, 91, 842, 135))
     for name in names:
         screen.wait_for(token(name), FILE_ROWS)
     screen.snapshot(f"puter-{label}-trash")

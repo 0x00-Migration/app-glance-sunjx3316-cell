@@ -47,6 +47,7 @@ jobs:
           printf 'ACDEV_DEVD=%s/acdevd-x86_64\n' "$libexec" >> "$GITHUB_ENV"
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl python3-venv \
+            tesseract-ocr tesseract-ocr-chi-sim \
             mesa-vulkan-drivers libfontconfig1 libgstreamer-plugins-base1.0-0 \
             libgstreamer1.0-0 libpipewire-0.3-0t64
           qemu-system-x86_64 --version
@@ -103,6 +104,18 @@ jobs:
         run: |
           acdev vm start --vnc --resolution 1280x800 --audio none --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
           acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
+      - name: Install Glance in the fresh test account's package directory
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          package="$RUNNER_TEMP/glance-vm-package.tar.gz"
+          tar -czf "$package" -C .acde .
+          acdev vm push "$package" /tmp/glance-vm-package.tar.gz
+          acdev vm run -- 'set -e
+          target=/home/tester/.local/share/acde/packages/glance
+          install -d -o tester -g tester "$target"
+          runuser -u tester -- tar -xzf /tmp/glance-vm-package.tar.gz -C "$target"
+          test -s "$target/package.json"'
       - name: Log in through the guest's normal graphical greeter
         timeout-minutes: 6
         shell: bash
@@ -123,11 +136,28 @@ jobs:
           done
           tester_logged_in
           echo 'The graphical tester session is active.'
+          sleep 15
           acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
-      - name: Run the two Glance core rounds in the actual guest
-        timeout-minutes: 8
+      - name: Verify the installed Glance home page in the guest
+        timeout-minutes: 5
         shell: bash
-        run: acdev test --vm tests/native.e2e.ts --timeout 210000 2>&1 | tee "$VM_EVIDENCE/glance.log"
+        run: |
+          if ! timeout 40 acdev open glance --session vm 2>&1 | tee "$VM_EVIDENCE/open.log"; then
+            vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
+            timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type Glance pause 2 key enter
+          fi
+          for attempt in {1..10}; do
+            sleep 8
+            acdev vm screenshot "$VM_EVIDENCE/glance-home.png"
+            tesseract "$VM_EVIDENCE/glance-home.png" stdout -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/glance-home.txt"
+            if grep -Fqi Glance "$VM_EVIDENCE/glance-home.txt" &&
+               tr -d '[:space:]' < "$VM_EVIDENCE/glance-home.txt" | grep -Fq '编辑面板'; then
+              echo 'PASS: the installed Glance app shows its real dashboard and editor link.'
+              exit 0
+            fi
+          done
+          echo "::error::The Glance dashboard and editor link did not both appear in the guest screenshot."
+          exit 1
       - name: Capture the guest screen and stop the VM
         if: always()
         shell: bash

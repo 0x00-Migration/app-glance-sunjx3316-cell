@@ -339,7 +339,16 @@ def post_comment(screen, suffix):
     screen.fill(comment)
     screen.snapshot(f"wekan-{suffix.lower()}-comment-form")
     card_submit(screen, y + 31, y + 190, r"^(Send|Add|Comment|保存|发送|评论|添加)$")
-    card_text(screen, text(comment), (453, 136, 948, 700))
+    verify_comment(screen, comment)
+
+
+def verify_comment(screen, comment):
+    # At the end of the details pane the comment appears under its author.
+    # Full-frame OCR reads its small monospace text more reliably than a crop.
+    screen.scroll(850, 598, 55)
+    x, y = screen.wait_for(text(comment), timeout=15)
+    if not (495 <= x <= 936 and 420 <= y <= 695):
+        raise AssertionError("The comment text was outside the open card's comment thread")
 
 
 def attach_image(screen, suffix):
@@ -400,6 +409,8 @@ def check_details(screen, card, suffix, authoring):
     if authoring:
         screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
         author_card_details(screen, card, suffix)
+        close_card_details(screen, card)
+        return
     comment = "Comment " + suffix
     checklist = "Checklist " + suffix
     label = "Label " + suffix
@@ -407,11 +418,12 @@ def check_details(screen, card, suffix, authoring):
     verify_card_label(screen, label)
     card_text(screen, DATE_VALUE)
     card_text(screen, text(checklist))
-    card_text(screen, text(comment), (453, 136, 948, 700))
+    verify_comment(screen, comment)
+    screen.snapshot(f"wekan-{suffix.lower()}-comment-after-reopen")
     card_text(screen, text(filename))
-    screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
+    screen.snapshot(f"wekan-{suffix.lower()}-details-reopened")
     screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
-    screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
+    screen.snapshot(f"wekan-{suffix.lower()}-attachment-reopened")
     close_card_details(screen, card)
 
 
@@ -523,7 +535,11 @@ def reopen(screen, boards):
         enter_board(screen, board)
         if screen.dominant_color(THEME_SAMPLE) != expected_theme:
             raise AssertionError(f"The saved WeKan colour changed after closing all windows for {board}.")
-        screen.wait_for(text("Review " + suffix), column_region(screen, "Done " + suffix), 45)
+        done = column_region(screen, "Done " + suffix)
+        screen.wait_for(text("Review " + suffix), done, 45)
+        screen.wait_for(text("Control " + suffix), done, 45)
+        if screen.find(text("Review " + suffix), column_region(screen, "Inbox " + suffix)):
+            raise AssertionError(f"The moved WeKan card returned to its previous list for {board}.")
         check_details(screen, "Review " + suffix, suffix, authoring=False)
         screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
 

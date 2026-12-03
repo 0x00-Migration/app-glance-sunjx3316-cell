@@ -228,13 +228,29 @@ class Screen:
             colors = Counter(frame.convert("RGB").crop(rect).getdata())
         return colors.most_common(1)[0][0]
 
-    def has_keyboard_focus(self, rect, minimum=8):
+    def has_color(self, rect, color, minimum):
         from PIL import Image
 
         self._capture(self.last_screen)
         with Image.open(self.last_screen) as frame:
-            active = Counter(frame.convert("RGB").crop(rect).getdata())[(0, 95, 204)]
-        return active >= minimum
+            return Counter(frame.convert("RGB").crop(rect).getdata())[color] >= minimum
+
+    def has_keyboard_focus(self, rect, minimum=8):
+        return self.has_color(rect, (0, 95, 204), minimum)
+
+    def gray_plus(self, rect):
+        from PIL import Image
+
+        self._capture(self.last_screen)
+        left, top, right, bottom = rect
+        with Image.open(self.last_screen) as frame:
+            pixels = frame.convert("RGB").load()
+            for y in range(top + 4, bottom - 4):
+                for x in range(left + 4, right - 4):
+                    arms = ((x, y), (x - 4, y), (x + 4, y), (x, y - 4), (x, y + 4))
+                    if all(pixels[point] == (166, 166, 166) for point in arms) and pixels[x - 4, y - 4][0] >= 230:
+                        return x, y
+        return None
 
     def filled_button(self, rect, fill, min_width=63):
         from PIL import Image

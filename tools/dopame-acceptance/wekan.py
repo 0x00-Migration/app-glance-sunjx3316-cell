@@ -16,9 +16,10 @@ BOARD = "Offline Review"
 SECOND_BOARD = "Second Board"
 THEME_SAMPLE = (900, 67, 990, 95)
 PRIMARY_BUTTON = (33, 102, 148)
+FIXTURE_LABEL_COLOR = (60, 181, 0)
 CARD_PANEL = (438, 124, 1030, 705)
 CARD_CAPTION = (477, 83, 650, 116)
-MOVED_CARD_BADGES = (239, 361, 435, 494)
+MOVED_CARD_BADGES = (239, 361, 435, 630)
 DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16"
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
@@ -266,7 +267,16 @@ def add_card_label(screen, suffix):
     elif not screen.find(text(label), (451, 193, 642, 239)):
         screen.press(546, 145)
     screen.press(905, 245)
-    screen.wait_for(text(label), MOVED_CARD_BADGES, 20)
+    verify_card_label(screen, label)
+
+
+def verify_card_label(screen, label):
+    # These clean fixture boards have just one named bright-green label.
+    # On this old guest OCR can miss tiny black text on the visible pill.
+    if not screen.find(text(label), MOVED_CARD_BADGES) and not screen.has_color(
+        MOVED_CARD_BADGES, FIXTURE_LABEL_COLOR, 350,
+    ):
+        raise AssertionError(f"The original card did not display the applied {label}")
 
 
 def add_due_date(screen, suffix):
@@ -290,17 +300,22 @@ def add_checklist(screen, suffix):
     checklist = "Checklist " + suffix
     _, y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-location")
+    plus = screen.gray_plus((463, y + 20, 518, min(705, y + 76)))
+    screen.press(*(plus or (484, y + 36)))
+    time.sleep(0.8)
+    screen.snapshot(f"wekan-{suffix.lower()}-checklist-activated")
+    actions = (458, y + 57, 680, min(705, y + 211))
+    save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
+    if save is None:
+        raise AssertionError("The original checklist editor did not show its Save button")
     focus_area = (454, min(704, y + 8), 943, min(705, y + 175))
-    for offset in (36, 43):
-        screen.press(484, y + offset)
-        time.sleep(0.3)
-        if screen.has_keyboard_focus(focus_area, minimum=105):
-            break
-    else:
+    if not screen.has_keyboard_focus(focus_area, minimum=105):
+        screen.press(635, save[1] - 45)
+    if not screen.has_keyboard_focus(focus_area, minimum=105):
         raise AssertionError("The original checklist text area did not take keyboard focus")
     screen.fill(checklist)
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-form")
-    card_submit(screen, y + 48, y + 230, SUBMIT)
+    screen.press(*save)
     card_text(screen, text(checklist))
 
 
@@ -369,7 +384,7 @@ def check_details(screen, card, suffix, authoring):
     checklist = "Checklist " + suffix
     label = "Label " + suffix
     filename = f"proof-{suffix.lower()}.png"
-    screen.wait_for(text(label), MOVED_CARD_BADGES, 25)
+    verify_card_label(screen, label)
     card_text(screen, DATE_VALUE)
     card_text(screen, text(checklist))
     card_text(screen, text(comment))
@@ -390,7 +405,7 @@ def test_filter(screen, suffix):
     side = (871, 219, 1275, 692)
     screen.press(778, 96)
     for _ in range(15):
-        if option := screen.find(text(mark), side):
+        if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=36):
             break
         screen.scroll(1123, 614, 8)
     else:

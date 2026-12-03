@@ -158,6 +158,21 @@ jobs:
           done
           echo "::error::The Glance dashboard and editor link did not both appear in the guest screenshot."
           exit 1
+      - name: Capture the installed app's routing and backend diagnostics
+        if: failure()
+        shell: bash
+        run: |
+          mkdir -p "$VM_EVIDENCE"
+          timeout 50 acdev vm run -- 'journalctl -b --no-pager -n 1400 -o short-monotonic |
+            grep -Ei "glance|backend\.serve|backend.*(fail|denied|socket|route)|acde\.local|permission denied|failed to fetch" |
+            tail -100' > "$VM_EVIDENCE/guest-backend.log" 2>&1 || true
+          timeout 35 acdev vm run -- 'printf "Runtimes: "; command -v bun node || true
+            printf "Application files:\n"
+            ls -ld /home/tester/.local/share/acde/packages/glance/{backend,web,package.json}
+            printf "Guest processes:\n"
+            ps -eo pid,user,comm --no-headers | grep -E "tester|acdes|workerd" | tail -50' \
+            > "$VM_EVIDENCE/guest-app-state.log" 2>&1 || true
+          cat "$VM_EVIDENCE/guest-backend.log"
       - name: Capture the guest screen and stop the VM
         if: always()
         shell: bash

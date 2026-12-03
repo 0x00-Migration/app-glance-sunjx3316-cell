@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>面板设置 · Glance</title>
+  <link rel="stylesheet" href="/__glance/settings.css">
+  <link rel="stylesheet" href="/__glance/font.css">
+  <script src="/__glance/settings.js" defer></script>
+</head>
+<body>
+  <header class="page-header">
+    <div>
+      <p class="brand">Glance</p>
+      <h1>面板设置</h1>
+    </div>
+    <nav aria-label="面板导航">
+      <a id="back" href="/">返回面板</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="save-bar">
+      <p id="status" role="status">正在读取面板设置…</p>
+      <div class="save-actions">
+        <button id="discard" type="button" hidden>放弃更改并返回</button>
+        <button id="retry" type="button" hidden>重新读取</button>
+        <button id="save" class="primary" type="button" disabled>保存面板</button>
+      </div>
+    </div>
+    <p id="error" role="alert" hidden></p>
+
+    <div class="settings-grid">
+      <section aria-labelledby="rss-heading">
+        <h2 id="rss-heading">RSS 订阅</h2>
+        <ul id="rss-list" class="entries" aria-labelledby="rss-heading"></ul>
+        <p id="rss-empty" class="empty" hidden>还没有 RSS 订阅。</p>
+        <form id="rss-form">
+          <fieldset id="rss-fields" disabled>
+            <label for="rss-title">订阅名称</label>
+            <input id="rss-title" name="title" required maxlength="200">
+            <label for="rss-url">RSS 地址</label>
+            <input id="rss-url" name="url" type="url" required maxlength="2048" placeholder="https://example.org/feed.xml">
+            <div class="form-actions">
+              <button type="submit">添加 RSS</button>
+              <button id="sample" type="button">使用内置示例</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+
+      <section aria-labelledby="bookmarks-heading">
+        <h2 id="bookmarks-heading">书签分组</h2>
+        <ul id="bookmark-groups" class="entries" aria-labelledby="bookmarks-heading"></ul>
+        <p id="bookmarks-empty" class="empty" hidden>还没有书签分组。</p>
+        <form id="bookmark-form">
+          <fieldset id="bookmark-fields" disabled>
+            <label for="group-title">分组名称</label>
+            <input id="group-title" name="group" required maxlength="200" aria-describedby="group-hint">
+            <p id="group-hint" class="hint">填入已有分组名称可向该组添加书签。</p>
+            <label for="bookmark-title">书签名称</label>
+            <input id="bookmark-title" name="title" required maxlength="200">
+            <label for="bookmark-url">书签网址</label>
+            <input id="bookmark-url" name="url" type="url" required maxlength="2048" placeholder="https://example.org/">
+            <div class="form-actions">
+              <button type="submit">添加书签组</button>
+            </div>
+          </fieldset>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

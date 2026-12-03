@@ -141,10 +141,9 @@ def create_board(screen, name):
     screen.snapshot("wekan-board-" + name.lower().replace(" ", "-"))
 
 
-def add_list(screen, name, previous=None):
+def add_list(screen, name):
     # This toolbar action opens and focuses WeKan's original list composer.
     add = r"Add (?:a )?List|添\s*加\s*列\s*表"
-    area = (8, 190, 1270, 287)
     actions = (14, 310, 1270, 479)
     label = name.lower().replace(" ", "-")
     action = screen.find(add, (1015, 80, 1095, 117))
@@ -158,33 +157,31 @@ def add_list(screen, name, previous=None):
     if confirm is None:
         raise AssertionError("The original list form did not display its Save button")
     screen.press(*confirm)
-    time.sleep(1.3)
-    if screen.filled_button(actions, PRIMARY_BUTTON):
-        # Use the existing keyboard order if list panning takes the click.
-        screen.press(confirm[0], 224)
-        for _ in range(2 if previous is None else 3):
-            screen.key("Tab")
-        screen.key("space")
-        time.sleep(1)
-    if screen.filled_button(actions, PRIMARY_BUTTON):
-        raise AssertionError(f"The original form did not submit list {name}")
+    screen.wait_for(text(name), (8, 238, 1270, 268), 32)
     screen.snapshot("wekan-list-submitted-" + label)
-    screen.wait_for(text(name), (max(0, confirm[0] - 70), area[1], min(1280, confirm[0] + 288), area[3]), 45)
+    if remaining_form := screen.filled_button(actions, PRIMARY_BUTTON):
+        # The original composer can remain open after saving a valid list.
+        # Its X is on the same action row, immediately to the right of Save.
+        screen.press(remaining_form[0] + 88, remaining_form[1] + 13)
+        screen.wait_for(text(name), (8, 238, 1270, 268), 30)
     screen.snapshot("wekan-list-created-" + label)
 
 
 def column_region(screen, column):
-    x, y = screen.wait_for(text(column), (0, 192, 1280, 283))
-    return (max(0, x - 103), y + 6, min(1280, x + 115), 740)
+    x, y = screen.wait_for(text(column), (0, 238, 1280, 268))
+    left = 220 * (x // 220)
+    return (left, y + 12, min(1280, left + 219), 710)
 
 
 def add_card(screen, column, title):
     rect = column_region(screen, column)
-    screen.click_text(r"Add (a )?Card|添\s*加\s*卡\s*片|新\s*增\s*卡\s*片", rect)
+    composer = screen.find(r"Add (a )?Card|添\s*加\s*卡\s*片|新\s*增\s*卡\s*片", rect)
+    screen.press(*(composer or (rect[0] + 62, 318)))
     # WeKan's card composer focuses an unlabeled freeform textarea.
     time.sleep(0.5)
     screen.fill(title)
-    screen.click_text(SUBMIT, rect)
+    action = screen.filled_button(rect, PRIMARY_BUTTON, min_width=45) or screen.wait_for(SUBMIT, rect)
+    screen.press(*action)
     screen.wait_for(text(title), rect)
     screen.key("Escape")
 
@@ -274,7 +271,7 @@ def round_board(screen, board, suffix):
     todo, done = f"Inbox {suffix}", f"Done {suffix}"
     review, control = f"Review {suffix}", f"Control {suffix}"
     add_list(screen, todo)
-    add_list(screen, done, todo)
+    add_list(screen, done)
     add_card(screen, done, control)
     board_window(screen, board)
     next_window(screen, board)

@@ -31,6 +31,9 @@ jobs:
         run: |
           printf 'ACDEV_VM_DIR=%s/dopame-vm-1122\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'VM_EVIDENCE=%s/dopame-vm-evidence\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          guest_password=$(openssl rand -hex 12)
+          printf '::add-mask::%s\n' "$guest_password"
+          printf 'ACDEV_VM_PASSWORD=%s\n' "$guest_password" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/dopame-vm-evidence"
           bash tools/install-acdev-1.2.3.sh
           guest_tools="$RUNNER_TEMP/acdev-guest-1.2.3.tar.gz"
@@ -43,7 +46,7 @@ jobs:
           test -x "$libexec/acdev-agent-x86_64"
           printf 'ACDEV_DEVD=%s/acdevd-x86_64\n' "$libexec" >> "$GITHUB_ENV"
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl \
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl python3-venv \
             mesa-vulkan-drivers libfontconfig1 libgstreamer-plugins-base1.0-0 \
             libgstreamer1.0-0 libpipewire-0.3-0t64
           qemu-system-x86_64 --version
@@ -61,6 +64,8 @@ jobs:
           ls -l /dev/kvm
           echo "KVM access: yes"
           df -h "$RUNNER_TEMP"
+          python3 -m venv "$RUNNER_TEMP/dopame-vnc"
+          "$RUNNER_TEMP/dopame-vnc/bin/pip" install --no-cache-dir 'vncdotool==1.4.2'
       - name: Build the reviewed Glance package
         shell: bash
         run: |
@@ -96,12 +101,29 @@ jobs:
         timeout-minutes: 9
         shell: bash
         run: |
-          acdev vm start --headless --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
+          acdev vm start --vnc --resolution 1280x800 --audio none --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
           acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
-      - name: Check the guest login and desktop
+      - name: Log in through the guest's normal graphical greeter
         timeout-minutes: 6
         shell: bash
-        run: acdev vm smoke 2>&1 | tee "$VM_EVIDENCE/smoke.log"
+        run: |
+          vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
+          tester_logged_in() {
+            acdev vm run -- 'loginctl list-sessions --no-legend' |
+              grep -Eq '[[:space:]]tester[[:space:]]+seat0[[:space:]]'
+          }
+          sleep 8
+          acdev vm screenshot "$VM_EVIDENCE/greeter.png"
+          for attempt in 1 2 3; do
+            if tester_logged_in; then break; fi
+            echo "Selecting the test account through the VM display (attempt $attempt)."
+            timeout 25 "$vnc" -s 127.0.0.1 move 550 435 click 1 pause 3
+            timeout 25 "$vnc" -s 127.0.0.1 type "$ACDEV_VM_PASSWORD" key enter
+            sleep 18
+          done
+          tester_logged_in
+          echo 'The graphical tester session is active.'
+          acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
       - name: Run the two Glance core rounds in the actual guest
         timeout-minutes: 8
         shell: bash

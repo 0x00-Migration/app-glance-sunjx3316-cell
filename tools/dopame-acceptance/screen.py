@@ -95,6 +95,10 @@ class Screen:
         self._input("move", *start, "mousedown", 1, "pause", 0.15,
                     "drag", *end, "pause", 0.25, "mouseup", 1)
 
+    def scroll(self, x, y, steps):
+        button = 5 if steps > 0 else 4
+        self._input("move", x, y, *(["click", button] * abs(steps)))
+
     def guest_command(self, command):
         return subprocess.check_output(
             ["acdev", "vm", "run", "--", command], text=True, timeout=75,

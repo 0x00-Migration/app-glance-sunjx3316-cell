@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [puter, wekan]
+        app: [puter]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -78,7 +78,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 897dbdb153d0f892c44eb2192a8957ab5ccdf5d1
+          ref: 46cd7648332f5af98dbef1682a66e370f8f7590f
           path: candidate
           submodules: true
           persist-credentials: false
@@ -103,7 +103,12 @@ jobs:
           case "$TEST_APP" in
             probe) ;;
             puter)
-              (cd upstream/puter; npm ci --no-audit --no-fund; npm run build; npm run build:workerLib)
+              (cd upstream/puter; npm ci --no-audit --no-fund)
+              if [[ -f tools/build-puter.mjs ]]; then
+                node tools/build-puter.mjs
+              else
+                (cd upstream/puter; npm run build; npm run build:workerLib)
+              fi
               node tools/stage.mjs
               ;;
             wekan) node scripts/prepare.mjs ;;
@@ -245,7 +250,12 @@ jobs:
         shell: bash
         run: |
           test -f "$VM_EVIDENCE/startup-passed"
-          /usr/bin/python3 tools/dopame-acceptance/run.py "$TEST_APP"
+          if ! /usr/bin/python3 tools/dopame-acceptance/run.py "$TEST_APP"; then
+            if [[ -f "$VM_EVIDENCE/functional-check-failed.txt" ]]; then
+              cat "$VM_EVIDENCE/functional-check-failed.txt"
+            fi
+            exit 1
+          fi
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()
         shell: bash

@@ -14,6 +14,8 @@ SECONDARY = "dopameother"
 BOARD = "Offline Review"
 THEME_SAMPLE = (900, 67, 990, 95)
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
+LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
+REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
 ADD_BOARD = r"Add (a )?Board|添加看板|新增看板"
 SUBMIT = r"^(Add|Create|Save|添加|新增|创建|保存|确定)$"
 
@@ -29,7 +31,27 @@ def field(screen, label, value, rect=AUTH):
 
 
 def register(screen, account):
-    screen.click_text(r"(Register|Create Account|注\s*册)$", AUTH, timeout=180)
+    screen.wait_for(LOGIN_NAME, AUTH, timeout=90)
+    for _ in range(4):
+        link = screen.find(REGISTER_LINK, AUTH)
+        if link:
+            screen.click(*link)
+            break
+        screen.scroll(745, 615, 3)
+        time.sleep(1)
+    else:
+        # The native window can clip the form under its fold. Tabbing
+        # through the original form makes its next link visible.
+        screen.click_text(LOGIN_NAME, AUTH)
+        for _ in range(8):
+            screen.key("Tab")
+            link = screen.find(REGISTER_LINK, AUTH)
+            if link:
+                screen.click(*link)
+                break
+        else:
+            raise AssertionError("The normal WeKan registration link could not be reached.")
+    screen.snapshot("wekan-register-" + account)
     field(screen, r"^Username$|^用户名$", account)
     field(screen, r"^(Email|Email Address|电子邮件|邮箱)$", account + "@example.invalid")
     field(screen, r"^Password$|^密码$", PASSWORD)
@@ -42,7 +64,7 @@ def register(screen, account):
 
 
 def login(screen, account):
-    field(screen, r"Username or email|用户名\s*(或|或电子邮件)\s*邮箱?", account)
+    field(screen, LOGIN_NAME, account)
     field(screen, r"^Password$|^密码$", PASSWORD)
     screen.click_text(SIGN_IN, (450, 490, 835, 790))
     screen.wait_for(ADD_BOARD, APP, timeout=120)
@@ -51,7 +73,7 @@ def login(screen, account):
 def logout(screen, account):
     screen.click_text(text(account), TOOLBAR)
     screen.click_text(r"Log Out|Sign Out|退出登录|注销", APP)
-    screen.wait_for(r"Username or email|用户名\s*或", AUTH, timeout=120)
+    screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
 
 
 def go_to_boards(screen):
@@ -214,8 +236,8 @@ def round_board(screen, suffix):
 def reopen(screen, suffixes, expected_theme):
     screen.close_app("WeKan")
     screen.open_app("WeKan")
-    screen.wait_for(text(BOARD) + r"|Username or email|用户名\s*或", APP, 240)
-    if screen.find(r"Username or email|用户名\s*或", AUTH):
+    screen.wait_for(text(BOARD) + "|" + LOGIN_NAME, APP, 240)
+    if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
     screen.wait_for(text(BOARD), APP, 240)
     enter_board(screen)

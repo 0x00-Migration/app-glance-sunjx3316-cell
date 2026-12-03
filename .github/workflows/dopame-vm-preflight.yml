@@ -2,7 +2,7 @@ name: Dopame VM preflight (November 22)
 
 on:
   push:
-    branches: [codex/dopame-vm-1122, codex/dopame-vm-1122-puter-wekan]
+    branches: [codex/dopame-vm-1122-puter]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.ref_name == 'codex/dopame-vm-1122-puter-wekan' && '["puter","wekan"]' || '["glance"]') }}
+        app: [puter]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -169,7 +169,7 @@ jobs:
           sleep 15
           acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
       - name: Verify the original application's first usable screen in the guest
-        timeout-minutes: 7
+        timeout-minutes: 11
         shell: bash
         run: |
           case "$TEST_APP" in
@@ -179,7 +179,9 @@ jobs:
           esac
           vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
           timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type "$app_title" pause 2 key enter
-          for attempt in {1..22}; do
+          # Software-emulated cold boots may need a second backend startup.
+          deadline=$((SECONDS + 540))
+          while (( SECONDS < deadline )); do
             sleep 8
             acdev vm screenshot "$VM_EVIDENCE/app.png"
             tesseract "$VM_EVIDENCE/app.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/app.txt"

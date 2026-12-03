@@ -210,23 +210,32 @@ def next_window(screen, board):
 
 def check_details(screen, card, suffix, authoring):
     screen.click_text(text(card), APP)
-    panel = (250, 105, 1280, 795)
+    panel = (438, 124, 1030, 705)
+    screen.wait_for(text(card), (477, 83, 650, 116), 18)
     comment = "Comment " + suffix
     checklist = "Checklist " + suffix
     label = "Label " + suffix
     filename = f"proof-{suffix.lower()}.png"
     if authoring:
-        screen.wait_for(r"T[ií]tle|[标標]\s*题|Comments|评\s*论|Attachments|附\s*件|Add a description|描\s*述", panel, 15)
         screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
-        screen.click_text(r"Add (a )?Label|添加标签|新增标签|^Labels$", panel)
-        screen.click_text(r"Create Label|Add Label|创建标签|添加标签", panel)
-        field(screen, r"^Name$|^名称$|标签名称", label, panel)
-        screen.click_text(SUBMIT, panel)
-        screen.click_text(text(label), panel)
-        screen.key("Escape")
-        screen.click_text(r"Set Due Date|Add Due Date|Due Date|到\s*期\s*日|截\s*[至止]\s*日\s*期", panel)
-        screen.click_text(r"^16$", panel)
-        screen.click_text(r"^Save$|^保存$|^确定$", panel)
+        # These original controls are icon-only until their pop-up is open.
+        screen.press(477, 208)
+        screen.snapshot(f"wekan-{suffix.lower()}-label-menu")
+        screen.click_text(r"Create Label|Add Label|创\s*建\s*(?:新\s*)?标\s*签|添\s*加\s*标\s*签", panel)
+        name_x, name_y = screen.wait_for(r"^Name$|名\s*称|标\s*签\s*名\s*称", panel)
+        screen.press(name_x + 45, name_y + 34)
+        screen.fill(label)
+        create = screen.find(SUBMIT, panel) or screen.filled_button(panel, PRIMARY_BUTTON, min_width=45)
+        if create is None:
+            raise AssertionError("The original label editor did not display its create button")
+        screen.press(*create)
+        if not screen.find(text(label), (445, 169, 930, 237)):
+            screen.click_text(text(label), panel)
+        screen.press(905, 245)
+        screen.press(784, 311)
+        screen.snapshot(f"wekan-{suffix.lower()}-due-menu")
+        screen.click_text(r"(?<!\d)16(?!\d)", panel)
+        screen.click_text(r"^Save$|保\s*存|确\s*定", panel)
         screen.click_text(r"Add Checklist|添\s*加\s*(?:检\s*查\s*)?清\s*单|新\s*增\s*(?:检\s*查\s*)?清\s*单", panel)
         field(screen, r"^Title$|Checklist (title|name)|检查清单(名称|标题)|^名称$", checklist, panel)
         screen.click_text(SUBMIT, panel)
@@ -341,6 +350,10 @@ def verify_first_round_readback(screen):
         name = title.lower().replace(" ", "-")
         if (screen.evidence / f"wekan-list-submitted-{name}.png").exists():
             column_region(screen, title)
+    if (screen.evidence / "wekan-first-second-window-moved-card.png").exists():
+        screen.wait_for(text("Review First"), column_region(screen, "Done First"), 25)
+        if screen.find(text("Review First"), column_region(screen, "Inbox First")):
+            raise AssertionError("The moved card returned to its previous list after restart")
     screen.snapshot("wekan-first-board-survived-app-restart")
     print("PASS WeKan independent restart: original named board and the lists verified during its creation", flush=True)
 

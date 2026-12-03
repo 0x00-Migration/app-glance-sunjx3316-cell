@@ -16,6 +16,9 @@ BOARD = "Offline Review"
 SECOND_BOARD = "Second Board"
 THEME_SAMPLE = (900, 67, 990, 95)
 PRIMARY_BUTTON = (33, 102, 148)
+CARD_PANEL = (438, 124, 1030, 705)
+CARD_CAPTION = (477, 83, 650, 116)
+DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16"
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
 REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
@@ -237,59 +240,103 @@ def open_card_popover(screen, point, choice, rect):
         screen.key("Tab")
 
 
+def add_card_label(screen, suffix):
+    label = "Label " + suffix
+    create_label = r"Create Label|Add Label|(?:创\s*建|添\s*加|新\s*增|新\s*建)\s*(?:一\s*个\s*|新\s*)?标\s*签"
+    open_card_popover(screen, (477, 208), create_label, CARD_PANEL)
+    screen.snapshot(f"wekan-{suffix.lower()}-label-menu")
+    screen.click_text(create_label, CARD_PANEL, timeout=16)
+    name_x, name_y = screen.wait_for(r"^Name$|名\s*称|标\s*签\s*名\s*称", CARD_PANEL)
+    screen.press(name_x + 45, name_y + 34)
+    screen.fill(label)
+    create = screen.find(SUBMIT, CARD_PANEL) or screen.filled_button(CARD_PANEL, PRIMARY_BUTTON, min_width=45)
+    if create is None:
+        raise AssertionError("The original label editor did not display its create button")
+    screen.press(*create)
+    if not screen.find(text(label), (445, 169, 930, 237)):
+        screen.click_text(text(label), CARD_PANEL)
+    screen.press(905, 245)
+    card_text(screen, text(label))
+
+
+def add_due_date(screen, suffix):
+    day = r"(?<!\d)16(?!\d)"
+    open_card_popover(screen, (784, 311), day, (605, 300, 1070, 700))
+    screen.snapshot(f"wekan-{suffix.lower()}-due-menu")
+    screen.click_text(day, CARD_PANEL, timeout=16)
+    screen.click_text(r"^Save$|保\s*存|确\s*定", CARD_PANEL)
+    card_text(screen, DATE_VALUE)
+
+
+def add_checklist(screen, suffix):
+    checklist = "Checklist " + suffix
+    _, y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
+    screen.press(477, y + 38)
+    screen.fill(checklist)
+    screen.snapshot(f"wekan-{suffix.lower()}-checklist-form")
+    card_submit(screen, y + 48, y + 230, SUBMIT)
+    card_text(screen, text(checklist))
+
+
+def post_comment(screen, suffix):
+    comment = "Comment " + suffix
+    _, y = card_text(screen, r"Comments|评\s*论", (470, 135, 630, 555))
+    screen.press(607, y + 58)
+    screen.fill(comment)
+    screen.snapshot(f"wekan-{suffix.lower()}-comment-form")
+    card_submit(screen, y + 31, y + 190, r"^(Send|Add|Comment|保存|发送|评论|添加)$")
+    card_text(screen, text(comment))
+
+
+def attach_image(screen, suffix):
+    filename = f"proof-{suffix.lower()}.png"
+    _, y = card_text(screen, r"Attachments|附\s*件", (470, 135, 630, 564))
+    screen.press(477, y + 38)
+    screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
+    screen.click_text(r"Computer|本\s*机|电\s*脑|从\s*设\s*备", CARD_PANEL, timeout=16)
+    screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
+    card_text(screen, text(filename))
+    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
+
+
+def author_card_details(screen, card, suffix):
+    errors = []
+    for name, operation in (("label", add_card_label), ("due-date", add_due_date),
+                            ("checklist", add_checklist), ("comment", post_comment), ("attachment", attach_image)):
+        try:
+            operation(screen, suffix)
+            screen.snapshot(f"wekan-{suffix.lower()}-card-{name}-verified")
+            print(f"PASS WeKan visible {name} for {card}", flush=True)
+        except Exception as error:
+            errors.append(name)
+            screen.snapshot(f"wekan-{suffix.lower()}-card-{name}-incomplete")
+            print(f"WeKan card {name}: {error}", flush=True)
+            screen.key("Escape")
+            if screen.find(text(card), CARD_CAPTION):
+                screen.press(925, 101)
+            screen.click_text(text(card), APP, timeout=15)
+            screen.wait_for(text(card), CARD_CAPTION, 15)
+    if errors:
+        raise AssertionError("Incomplete WeKan card detail checks: " + ", ".join(errors))
+
+
 def check_details(screen, card, suffix, authoring):
     screen.click_text(text(card), APP)
-    panel = (438, 124, 1030, 705)
-    screen.wait_for(text(card), (477, 83, 650, 116), 18)
+    screen.wait_for(text(card), CARD_CAPTION, 18)
+    if authoring:
+        screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
+        author_card_details(screen, card, suffix)
     comment = "Comment " + suffix
     checklist = "Checklist " + suffix
     label = "Label " + suffix
     filename = f"proof-{suffix.lower()}.png"
-    if authoring:
-        screen.snapshot(f"wekan-{suffix.lower()}-card-details-open")
-        # These original controls are icon-only until their pop-up is open.
-        create_label = r"Create Label|Add Label|(?:创\s*建|添\s*加|新\s*增|新\s*建)\s*(?:一\s*个\s*|新\s*)?标\s*签"
-        open_card_popover(screen, (477, 208), create_label, panel)
-        screen.snapshot(f"wekan-{suffix.lower()}-label-menu")
-        screen.click_text(create_label, panel, timeout=16)
-        name_x, name_y = screen.wait_for(r"^Name$|名\s*称|标\s*签\s*名\s*称", panel)
-        screen.press(name_x + 45, name_y + 34)
-        screen.fill(label)
-        create = screen.find(SUBMIT, panel) or screen.filled_button(panel, PRIMARY_BUTTON, min_width=45)
-        if create is None:
-            raise AssertionError("The original label editor did not display its create button")
-        screen.press(*create)
-        if not screen.find(text(label), (445, 169, 930, 237)):
-            screen.click_text(text(label), panel)
-        screen.press(905, 245)
-        open_card_popover(screen, (784, 311), r"(?<!\d)16(?!\d)", (605, 300, 1070, 700))
-        screen.snapshot(f"wekan-{suffix.lower()}-due-menu")
-        screen.click_text(r"(?<!\d)16(?!\d)", panel)
-        screen.click_text(r"^Save$|保\s*存|确\s*定", panel)
-        _, checklist_y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
-        screen.press(477, checklist_y + 38)
-        screen.fill(checklist)
-        screen.snapshot(f"wekan-{suffix.lower()}-checklist-form")
-        card_submit(screen, checklist_y + 48, checklist_y + 230, SUBMIT)
-
-        _, comment_y = card_text(screen, r"Comments|评\s*论", (470, 135, 630, 555))
-        screen.press(607, comment_y + 58)
-        screen.fill(comment)
-        screen.snapshot(f"wekan-{suffix.lower()}-comment-form")
-        card_submit(screen, comment_y + 31, comment_y + 190, r"^(Send|Add|Comment|保存|发送|评论|添加)$")
-
-        _, attachment_y = card_text(screen, r"Attachments|附\s*件", (470, 135, 630, 564))
-        screen.press(477, attachment_y + 38)
-        screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
-        screen.click_text(r"Computer|本\s*机|电\s*脑|从\s*设\s*备", panel)
-        screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
     card_text(screen, text(label))
-    card_text(screen, r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16")
+    card_text(screen, DATE_VALUE)
     card_text(screen, text(checklist))
     card_text(screen, text(comment))
     card_text(screen, text(filename))
     screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
-    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), panel)
+    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
     screen.press(925, 101)
 

@@ -204,9 +204,9 @@ def seed_inputs(screen, payloads):
     screen.guest_command("runuser -u tester -- sh -c " + shlex.quote("set -e\n" + "\n".join(steps)))
 
 
-def upload(screen, name):
+def upload(screen, name, fixtures):
     click_file_tool(screen, "upload")
-    screen.choose_download(name)
+    screen.choose_download(name, fixtures)
     screen.wait_for(token(name), FILE_ROWS, timeout=45)
 
 
@@ -352,7 +352,8 @@ def run(screen):
     first = ("EVIDENCE-A", "SOURCE-A.txt", "KEPT-A.txt", "TRASH-A.txt", "PERSISTED ALPHA")
     second = ("EVIDENCE-B", "SOURCE-B.txt", "KEPT-B.txt", "TRASH-B.txt", "PERSISTED BRAVO")
     source = "\ufeffORIGINAL UTF8\r\n本机验收\r\n".encode("utf-8")
-    seed_inputs(screen, {name: source for row in (first, second) for name in row[1:3]})
+    fixtures = {name: source for row in (first, second) for name in row[1:3]}
+    seed_inputs(screen, fixtures)
 
     try:
         screen.snapshot("puter-guest-original-start")
@@ -373,9 +374,9 @@ def run(screen):
 
             new_folder(screen, folder)
             set_view(screen, "list")
-            upload(screen, original)
+            upload(screen, original, fixtures)
             edit(screen, original, f"EDITED ROUND {number}", label)
-            upload(screen, kept)
+            upload(screen, kept, fixtures)
             edit(screen, kept, marker, label + "-retained")
             explorer_rows = open_explorer(screen, folder, original, kept, label)
             rename_and_trash(screen, original, trashed, kept, explorer_rows, label)

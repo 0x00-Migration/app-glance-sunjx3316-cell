@@ -14,6 +14,7 @@ PRIMARY = "dopamecheck"
 SECONDARY = "dopameother"
 BOARD = "Offline Review"
 THEME_SAMPLE = (900, 67, 990, 95)
+PRIMARY_BUTTON = (33, 102, 148)
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
 REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
@@ -142,35 +143,37 @@ def create_board(screen, name):
 def add_list(screen, name, previous=None):
     # This toolbar action opens and focuses WeKan's original list composer.
     add = r"Add (?:a )?List|添\s*加\s*列\s*表"
-    save = r"^Save$|保\s*存"
-    area = (0, 190, 1280, 430)
+    area = (8, 190, 1270, 287)
+    actions = (14, 310, 1270, 479)
     label = name.lower().replace(" ", "-")
     action = screen.find(add, (1015, 80, 1095, 117))
     screen.press(*(action or (1056, 96)))
     time.sleep(1)
     screen.snapshot("wekan-list-first-press-" + label)
-    screen.wait_for(rf"(?:{add})|(?:{save})", area, 12)
+    if screen.filled_button(actions, PRIMARY_BUTTON) is None:
+        raise AssertionError("The original list form did not appear after the toolbar click")
     screen.fill(name)
     candidate = screen.wait_for(text(name), area, 10)
-    confirm = screen.wait_for(save, area, 12)
+    confirm = screen.filled_button(actions, PRIMARY_BUTTON)
+    if confirm is None:
+        raise AssertionError("The original list form did not display its Save button")
     screen.press(*confirm)
-    x, y = confirm
-    button_area = (max(0, x - 48), y - 14, min(1280, x + 48), y + 14)
-    time.sleep(0.7)
-    if screen.find(save, button_area):
+    time.sleep(1.3)
+    if screen.filled_button(actions, PRIMARY_BUTTON):
         # Use the existing keyboard order if list panning takes the click.
         screen.press(*candidate)
-        for _ in range(1 if previous is None else 2):
+        for _ in range(2 if previous is None else 3):
             screen.key("Tab")
         screen.key("space")
-    if screen.find(save, button_area):
+        time.sleep(1)
+    if screen.filled_button(actions, PRIMARY_BUTTON):
         raise AssertionError(f"The original form did not submit list {name}")
     screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
     screen.snapshot("wekan-list-created-" + label)
 
 
 def column_region(screen, column):
-    x, y = screen.wait_for(rf"^{re.escape(column)}$", APP)
+    x, y = screen.wait_for(text(column), (0, 192, 1280, 283))
     return (max(0, x - 103), y + 6, min(1280, x + 115), 740)
 
 
@@ -230,7 +233,7 @@ def check_details(screen, card, suffix, authoring):
         source = screen.find(r"Computer|本机|电脑|从设备", panel)
         if source:
             screen.click(*source)
-        screen.choose_download(filename)
+        screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
     screen.wait_for(text(label), panel, timeout=40)
     screen.wait_for(text(checklist), panel, timeout=40)
     screen.wait_for(text(comment), panel, timeout=40)

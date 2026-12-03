@@ -117,12 +117,18 @@ class Screen:
         button = 5 if steps > 0 else 4
         self._input("move", x, y, *(["click", button] * abs(steps)))
 
-    def choose_download(self, filename):
+    def choose_download(self, filename, fixtures):
         dialog = r"(?:Open|Choose File|Select File|打\s*开|选\s*择\s*文\s*件)"
         self.wait_for(dialog, (460, 35, 800, 102), 25)
         library = self.find(r"Downloads|下\s*载", (103, 203, 218, 232))
         self.press(*(library or (145, 216)))
-        entry = self.wait_for(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (245, 108, 643, 679), 25)
+        self.wait_for(r"Downloads|下\s*载", (325, 85, 450, 122), 12)
+        entry = self.find(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (249, 150, 510, 271))
+        if entry is None:
+            # The GTK chooser sometimes selects its first row on arrival.
+            # Its highlight obscures text to OCR. This fresh folder contains
+            # only our fixtures in ascending name order.
+            entry = (287, 165 + 26 * sorted(fixtures).index(filename))
         self.press(*entry)
         self.snapshot("file-chooser-" + Path(filename).stem.lower())
         # The GTK location field can retain focus after Enter in this image.
@@ -204,6 +210,26 @@ class Screen:
         with Image.open(self.last_screen) as frame:
             colors = Counter(frame.convert("RGB").crop(rect).getdata())
         return colors.most_common(1)[0][0]
+
+    def filled_button(self, rect, fill, min_width=63):
+        from PIL import Image
+
+        self._capture(self.last_screen)
+        left, top, right, bottom = rect
+        with Image.open(self.last_screen) as frame:
+            pixels = frame.convert("RGB").load()
+            for y in range(top, bottom - 8):
+                run_start = left
+                for x in range(left, right):
+                    if pixels[x, y] != fill:
+                        run_start = x + 1
+                        continue
+                    if x - run_start < min_width:
+                        continue
+                    center = (x + run_start) // 2
+                    if pixels[center, y + 7] == fill:
+                        return center, y + 7
+        return None
 
     def wait_for_cover(self, source, rect, timeout=45):
         """The fixture contains three pale blue rectangles separated by dark blue."""

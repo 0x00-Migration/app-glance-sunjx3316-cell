@@ -339,7 +339,7 @@ def post_comment(screen, suffix):
     screen.fill(comment)
     screen.snapshot(f"wekan-{suffix.lower()}-comment-form")
     card_submit(screen, y + 31, y + 190, r"^(Send|Add|Comment|保存|发送|评论|添加)$")
-    card_text(screen, text(comment))
+    card_text(screen, text(comment), (453, 136, 948, 700))
 
 
 def attach_image(screen, suffix):
@@ -407,7 +407,7 @@ def check_details(screen, card, suffix, authoring):
     verify_card_label(screen, label)
     card_text(screen, DATE_VALUE)
     card_text(screen, text(checklist))
-    card_text(screen, text(comment))
+    card_text(screen, text(comment), (453, 136, 948, 700))
     card_text(screen, text(filename))
     screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
     screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
@@ -491,7 +491,9 @@ def set_board_color(screen):
     settings = r"Board Settings|Board Menu|看\s*板\s*设\s*置"
     if not screen.find(settings, side):
         screen.scroll(1144, 567, -62)
-        if screen.find(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (870, 187, 1115, 228)):
+        if screen.find(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (870, 187, 1115, 228)) or screen.has_color(
+            (871, 196, 889, 215), (0, 95, 204), 10,
+        ):
             screen.press(880, 205)
     screen.snapshot("wekan-board-settings-menu")
     screen.click_text(settings, side, timeout=20)
@@ -553,6 +555,7 @@ def run(screen):
     round_board(screen, BOARD, "First")
     first = (BOARD, "First", set_board_color(screen))
     reopen(screen, [first])
+    print("PASS WeKan guest round 1/2: visible core, live windows, and data and settings after close/reopen", flush=True)
     go_to_boards(screen)
     logout(screen, PRIMARY)
     login(screen, PRIMARY)
@@ -565,5 +568,6 @@ def run(screen):
     login(screen, PRIMARY)
     create_board(screen, SECOND_BOARD)
     round_board(screen, SECOND_BOARD, "Second")
-    second = (SECOND_BOARD, "Second", screen.dominant_color(THEME_SAMPLE))
+    second = (SECOND_BOARD, "Second", set_board_color(screen))
     reopen(screen, [second, first])
+    print("PASS WeKan guest round 2/2: visible core, live windows, and both boards after close/reopen", flush=True)

@@ -1,0 +1,238 @@
+"""Operate the real Dopame desktop through QEMU's loopback display."""
+
+import csv
+import io
+import os
+import re
+import shlex
+import subprocess
+import time
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Word:
+    text: str
+    x: int
+    y: int
+    width: int
+    height: int
+
+
+def ocr_lines(tsv, offset=(0, 0)):
+    groups = defaultdict(list)
+    for row in csv.DictReader(io.StringIO(tsv), delimiter="\t"):
+        if row["level"] != "5" or not row["text"].strip():
+            continue
+        group = tuple(row[field] for field in ("page_num", "block_num", "par_num", "line_num"))
+        groups[group].append(Word(
+            row["text"].strip(), int(row["left"]) + offset[0], int(row["top"]) + offset[1],
+            int(row["width"]), int(row["height"]),
+        ))
+    return list(groups.values())
+
+
+def match_position(lines, pattern):
+    expression = re.compile(pattern, re.IGNORECASE)
+    for words in lines:
+        text = " ".join(word.text for word in words)
+        match = expression.search(text)
+        if not match:
+            continue
+        selected = []
+        position = 0
+        for word in words:
+            end = position + len(word.text)
+            if position < match.end() and end > match.start():
+                selected.append(word)
+            position = end + 1
+        if selected:
+            return (
+                (min(word.x for word in selected) + max(word.x + word.width for word in selected)) // 2,
+                (min(word.y for word in selected) + max(word.y + word.height for word in selected)) // 2,
+            )
+    return None
+
+
+class Screen:
+    def __init__(self, evidence=None):
+        self.evidence = Path(evidence or os.environ["VM_EVIDENCE"])
+        self.evidence.mkdir(parents=True, exist_ok=True)
+        self.last_screen = self.evidence / "current.png"
+        self.vncdo = Path(os.environ["RUNNER_TEMP"]) / "dopame-vnc" / "bin" / "vncdo"
+
+    def _input(self, *arguments):
+        subprocess.run(
+            [str(self.vncdo), "-s", "127.0.0.1", *map(str, arguments)],
+            stdout=subprocess.DEVNULL, check=True, timeout=45,
+        )
+
+    def click(self, x, y, button=1):
+        self._input("move", x, y, "click", button)
+
+    def right_click(self, x, y):
+        self.click(x, y, button=3)
+
+    def double_click(self, x, y):
+        self._input("move", x, y, "click", 1, "pause", 0.13, "click", 1)
+
+    def key(self, keysym):
+        aliases = {"Return": "enter", "Escape": "esc", "Tab": "tab", "BackSpace": "bsp"}
+        self._input("key", aliases.get(keysym, keysym))
+
+    def type(self, text):
+        if not text.isascii() or "\n" in text:
+            raise ValueError("Use keyboard events for multiline text and ASCII test names.")
+        self._input("type", text)
+
+    def fill(self, text):
+        self.key("ctrl-a")
+        self.type(text)
+
+    def drag(self, start, end):
+        self._input("move", *start, "mousedown", 1, "pause", 0.15,
+                    "drag", *end, "pause", 0.25, "mouseup", 1)
+
+    def guest_command(self, command):
+        return subprocess.check_output(
+            ["acdev", "vm", "run", "--", command], text=True, timeout=75,
+        )
+
+    def _capture(self, filename):
+        subprocess.run(
+            ["acdev", "vm", "screenshot", str(filename)],
+            stdout=subprocess.DEVNULL, check=True, timeout=25,
+        )
+
+    def _ocr(self, filename, rect=None):
+        from PIL import Image
+
+        target = filename
+        offset = (0, 0)
+        if rect is not None:
+            target = self.evidence / "ocr-region.png"
+            with Image.open(filename) as frame:
+                frame.crop(rect).save(target)
+            offset = rect[:2]
+        words = subprocess.check_output(
+            ["tesseract", str(target), "stdout", "--psm", "11", "-l", "eng+chi_sim", "tsv"],
+            stderr=subprocess.DEVNULL, text=True, timeout=25,
+        )
+        return ocr_lines(words, offset)
+
+    def find(self, pattern, rect=None):
+        self._capture(self.last_screen)
+        return match_position(self._ocr(self.last_screen, rect), pattern)
+
+    def wait_for(self, pattern, rect=None, timeout=30):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            point = self.find(pattern, rect)
+            if point is not None:
+                return point
+            time.sleep(1)
+        self.snapshot("required-text-missing")
+        raise AssertionError(f"No visible match for {pattern!r} in {rect} after {timeout}s")
+
+    def click_text(self, pattern, rect=None, timeout=30):
+        self.click(*self.wait_for(pattern, rect, timeout))
+
+    def snapshot(self, label):
+        if not re.fullmatch(r"[\w-]+", label):
+            raise ValueError(f"Invalid screenshot label: {label!r}")
+        picture = self.evidence / f"{label}.png"
+        self._capture(picture)
+        text = "\n".join(" ".join(word.text for word in row) for row in self._ocr(picture))
+        (self.evidence / f"{label}.txt").write_text(text + "\n", encoding="utf-8")
+        print(f"Captured {label}", flush=True)
+        return picture
+
+    def dominant_color(self, rect):
+        from PIL import Image
+
+        self._capture(self.last_screen)
+        with Image.open(self.last_screen) as frame:
+            colors = Counter(frame.convert("RGB").crop(rect).getdata())
+        return colors.most_common(1)[0][0]
+
+    def wait_for_cover(self, source, rect, timeout=45):
+        """The fixture contains three pale blue rectangles separated by dark blue."""
+        from PIL import Image
+
+        with Image.open(source) as fixture:
+            image = fixture.convert("RGB")
+            light, dark = image.getpixel((70, 76)), image.getpixel((103, 76))
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self._capture(self.last_screen)
+            with Image.open(self.last_screen) as frame:
+                view = frame.convert("RGB").crop(rect)
+                for y in range(0, view.height, 3):
+                    row = [view.getpixel((x, y)) for x in range(view.width)]
+                    runs = []
+                    start = 0
+                    for index in range(1, len(row) + 1):
+                        if index == len(row) or row[index] != row[start]:
+                            if index - start >= 5:
+                                runs.append(row[start])
+                            start = index
+                    for i in range(len(runs) - 4):
+                        if runs[i:i + 5] == [light, dark, light, dark, light]:
+                            return
+            time.sleep(1)
+        self.snapshot("attachment-cover-missing")
+        raise AssertionError("The three-column PNG fixture never rendered in the actual window")
+
+    def open_app(self, title):
+        self._input("move", 1109, 15, "click", 1, "pause", 2, "type", title, "pause", 2, "key", "enter")
+
+    def app_windows(self, title):
+        source = self.guest_command(
+            "journalctl -b --no-pager -o cat | grep -F " +
+            shlex.quote('app Some("' + title.lower() + '")') + " || true"
+        )
+        opened = set()
+        for kind, window in re.findall(r"window(open|close) window (\d+)", source):
+            if kind == "open":
+                opened.add(window)
+            else:
+                opened.discard(window)
+        return opened
+
+    def close_app(self, title):
+        """Click the actual title-bar close control, including overlapped windows."""
+        from PIL import Image
+
+        if not self.app_windows(title):
+            raise AssertionError(f"The guest journal did not record the {title} window.")
+        for _ in range(8):
+            if not self.app_windows(title):
+                return
+            self._capture(self.last_screen)
+            title_position = match_position(
+                self._ocr(self.last_screen, (0, 34, 1280, 105)),
+                rf"^{re.escape(title)}(?:\s+-\s+.+)?$",
+            )
+            if title_position is None:
+                self.snapshot("close-window-not-visible")
+                raise AssertionError(f"The journal reports an open {title} window, but its title bar is not visible.")
+            title_x, title_y = title_position
+            with Image.open(self.last_screen) as frame:
+                pixels = frame.convert("RGB").load()
+                candidates = []
+                for y in range(max(34, title_y - 11), min(105, title_y + 11)):
+                    for x in range(max(0, 2 * title_x - 1280), title_x - 40):
+                        r, g, b = pixels[x, y]
+                        ry, gy, by = pixels[x + 20, y]
+                        rg, gg, bg = pixels[x + 40, y]
+                        if r > 200 and r - g > 65 and r - b > 65 and ry > 190 and gy > 130 and by < 150 and gg > rg + 35 and gg > bg + 35:
+                            candidates.append((x, y))
+                if not candidates:
+                    self.snapshot("close-control-missing")
+                    raise AssertionError(f"No close control in the {title} title bar")
+                x, y = candidates[len(candidates) // 2]
+            self.click(x, y)
+            time.sleep(2)
+        raise AssertionError(f"{title} still has visible windows after repeated closes")

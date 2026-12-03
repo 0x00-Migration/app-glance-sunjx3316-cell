@@ -222,11 +222,28 @@ jobs:
             esac
             cat "$VM_EVIDENCE/app.txt"
             echo "PASS: the installed $app_title reached its first usable screen."
+            touch "$VM_EVIDENCE/startup-passed"
             exit 0
           done
           cat "$VM_EVIDENCE/app.txt"
           echo "::error::The installed $app_title did not visibly reach its first usable screen."
           exit 1
+      - name: Prepare user attachments for WeKan's ordinary file picker
+        if: matrix.app == 'wekan'
+        shell: bash
+        run: |
+          acdev vm push candidate/scripts/fixtures/board-proof.png /tmp/dopame-proof.png
+          acdev vm run -- 'set -e
+          runuser -u tester -- mkdir -p /home/tester/Downloads
+          runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-first.png
+          runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-second.png'
+      - name: Exercise two real desktop rounds and close/reopen persistence
+        if: matrix.app != 'probe'
+        timeout-minutes: 27
+        shell: bash
+        run: |
+          test -f "$VM_EVIDENCE/startup-passed"
+          /usr/bin/python3 tools/dopame-acceptance/run.py "$TEST_APP"
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()
         shell: bash

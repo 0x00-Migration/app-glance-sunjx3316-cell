@@ -1,0 +1,256 @@
+"""Confirm the installed WeKan's two rounds with the real desktop controls."""
+
+import re
+import time
+from pathlib import Path
+
+
+APP = (0, 66, 1280, 797)
+AUTH = (445, 210, 835, 791)
+TOOLBAR = (0, 63, 1280, 155)
+PASSWORD = "DopameQA-202612!"
+PRIMARY = "dopamecheck"
+SECONDARY = "dopameother"
+BOARD = "Offline Review"
+THEME_SAMPLE = (900, 67, 990, 95)
+SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
+ADD_BOARD = r"Add (a )?Board|添加看板|新增看板"
+SUBMIT = r"^(Add|Create|Save|添加|新增|创建|保存|确定)$"
+
+
+def text(value):
+    return r"(?<!\w)" + re.escape(value) + r"(?!\w)"
+
+
+def field(screen, label, value, rect=AUTH):
+    x, y = screen.wait_for(label, rect)
+    screen.click(x, y)
+    screen.fill(value)
+
+
+def register(screen, account):
+    screen.click_text(r"(Register|Create Account|注\s*册)$", AUTH, timeout=180)
+    field(screen, r"^Username$|^用户名$", account)
+    field(screen, r"^(Email|Email Address|电子邮件|邮箱)$", account + "@example.invalid")
+    field(screen, r"^Password$|^密码$", PASSWORD)
+    confirm = screen.find(r"(Confirm|Again|Repeat).*(Password)|确认密码|重复密码", AUTH)
+    if confirm:
+        screen.click(*confirm)
+        screen.fill(PASSWORD)
+    screen.click_text(r"^(Register|Create Account|注\s*册)$", (450, 420, 835, 795))
+    screen.wait_for(ADD_BOARD, APP, timeout=120)
+
+
+def login(screen, account):
+    field(screen, r"Username or email|用户名\s*(或|或电子邮件)\s*邮箱?", account)
+    field(screen, r"^Password$|^密码$", PASSWORD)
+    screen.click_text(SIGN_IN, (450, 490, 835, 790))
+    screen.wait_for(ADD_BOARD, APP, timeout=120)
+
+
+def logout(screen, account):
+    screen.click_text(text(account), TOOLBAR)
+    screen.click_text(r"Log Out|Sign Out|退出登录|注销", APP)
+    screen.wait_for(r"Username or email|用户名\s*或", AUTH, timeout=120)
+
+
+def go_to_boards(screen):
+    # The leftmost toolbar control is the original board overview link.
+    screen.click(30, 91)
+    screen.wait_for(ADD_BOARD, APP, 120)
+
+
+def enter_board(screen, board=BOARD):
+    screen.click_text(text(board), APP, timeout=60)
+    screen.wait_for(r"Filter|筛选|过滤", TOOLBAR, timeout=120)
+
+
+def create_board(screen, name):
+    screen.click_text(ADD_BOARD, APP)
+    x, y = screen.wait_for(r"Board (title|name)|看板(名称|标题)|^Title$", APP)
+    screen.click(x, y)
+    screen.fill(name)
+    screen.click_text(SUBMIT, APP)
+    screen.wait_for(text(name), TOOLBAR, 120)
+    screen.wait_for(r"Filter|筛选|过滤", TOOLBAR, 120)
+
+
+def add_list(screen, name):
+    # An empty board uses the large Add List button; a populated board
+    # exposes the same text at the end of the current lane.
+    screen.click_text(r"Add (a )?List|添加列表|新增列表", APP)
+    x, y = screen.wait_for(r"(List (title|name)|Enter list|列表(标题|名称)|^Title$)", APP)
+    screen.click(x, y)
+    screen.fill(name)
+    screen.click_text(SUBMIT, APP)
+    screen.wait_for(rf"^{re.escape(name)}$", APP, 45)
+
+
+def column_region(screen, column):
+    x, y = screen.wait_for(rf"^{re.escape(column)}$", APP)
+    return (max(0, x - 103), y + 6, min(1280, x + 115), 740)
+
+
+def add_card(screen, column, title):
+    rect = column_region(screen, column)
+    screen.click_text(r"Add (a )?Card|添加卡片|新增卡片", rect)
+    x, y = screen.wait_for(r"Enter a title|Card title|卡片标题|输入标题", rect)
+    screen.click(x, y)
+    screen.fill(title)
+    screen.click_text(SUBMIT, rect)
+    screen.wait_for(text(title), rect)
+    screen.key("Escape")
+
+
+def board_window(screen):
+    before = screen.app_windows("WeKan")
+    screen.click_text(r"^(Window|窗口)$", (175, 0, 340, 32))
+    screen.click_text(r"New Window|New WeKan Window|新建窗口|打开新窗口", (0, 28, 720, 390))
+    screen.wait_for(ADD_BOARD, APP, timeout=180)
+    after = screen.app_windows("WeKan")
+    if len(after) <= len(before):
+        raise AssertionError("The shell did not report a second WeKan window.")
+    enter_board(screen)
+
+
+def next_window(screen):
+    # The desktop task switcher's key chord changes the real native window.
+    screen.key("alt-tab")
+    time.sleep(2)
+    screen.wait_for(text(BOARD), TOOLBAR, 45)
+
+
+def file_dialog(screen, filename):
+    screen.key("ctrl-l")
+    screen.type("/home/tester/Downloads/" + filename)
+    screen.key("Return")
+
+
+def check_details(screen, card, suffix, authoring):
+    screen.click_text(text(card), APP)
+    panel = (250, 105, 1280, 795)
+    comment = "Comment " + suffix
+    checklist = "Checklist " + suffix
+    label = "Label " + suffix
+    filename = f"proof-{suffix.lower()}.png"
+    if authoring:
+        screen.click_text(r"Add (a )?Label|添加标签|新增标签|^Labels$", panel)
+        screen.click_text(r"Create Label|Add Label|创建标签|添加标签", panel)
+        field(screen, r"^Name$|^名称$|标签名称", label, panel)
+        screen.click_text(SUBMIT, panel)
+        screen.click_text(text(label), panel)
+        screen.key("Escape")
+        screen.click_text(r"Set Due Date|Add Due Date|Due Date|到期日|截止日期", panel)
+        screen.click_text(r"^16$", panel)
+        screen.click_text(r"^Save$|^保存$|^确定$", panel)
+        screen.click_text(r"Add Checklist|添加检查清单|新增检查清单", panel)
+        field(screen, r"^Title$|Checklist (title|name)|检查清单(名称|标题)|^名称$", checklist, panel)
+        screen.click_text(SUBMIT, panel)
+        screen.click_text(r"Write a comment|Add Comment|撰写评论|添加评论", panel)
+        screen.type(comment)
+        screen.click_text(r"^(Send|Add|Comment|保存|发送|评论|添加)$", panel)
+        screen.click_text(r"Add Attachment|Upload Attachment|添加附件|上传附件", panel)
+        source = screen.find(r"Computer|本机|电脑|从设备", panel)
+        if source:
+            screen.click(*source)
+        file_dialog(screen, filename)
+    screen.wait_for(text(label), panel, timeout=40)
+    screen.wait_for(text(checklist), panel, timeout=40)
+    screen.wait_for(text(comment), panel, timeout=40)
+    screen.wait_for(text(filename), panel, timeout=60)
+    screen.wait_for(r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d", panel, timeout=20)
+    screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
+    screen.click_text(text(filename), panel)
+    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), APP)
+    screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
+    screen.key("Escape")
+    screen.key("Escape")
+
+
+def test_filter(screen, suffix):
+    mark = "Label " + suffix
+    review = "Review " + suffix
+    control = "Control " + suffix
+    screen.click_text(r"^Filter$|筛选|过滤", TOOLBAR)
+    screen.click_text(text(mark), APP)
+    screen.wait_for(text(review), APP)
+    if screen.find(text(control), APP):
+        raise AssertionError("The unlabelled comparison card survived inclusive filtering.")
+    screen.click_text(text(mark), APP)
+    screen.wait_for(text(control), APP)
+    if screen.find(text(review), APP):
+        raise AssertionError("The labelled card survived an exclusion filter.")
+    screen.click_text(text(mark), APP)
+    screen.wait_for(text(review), APP)
+    screen.wait_for(text(control), APP)
+    screen.key("Escape")
+
+
+def round_board(screen, suffix):
+    todo, done = f"Inbox {suffix}", f"Done {suffix}"
+    review, control = f"Review {suffix}", f"Control {suffix}"
+    add_list(screen, todo)
+    add_list(screen, done)
+    add_card(screen, done, control)
+    board_window(screen)
+    next_window(screen)
+    add_card(screen, todo, review)
+    next_window(screen)
+    screen.wait_for(text(review), column_region(screen, todo), 45)
+    screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
+    next_window(screen)
+    start = screen.wait_for(text(review), column_region(screen, todo))
+    x, y = screen.wait_for(text(control), column_region(screen, done))
+    screen.drag(start, (x, y + 32))
+    next_window(screen)
+    screen.wait_for(text(review), column_region(screen, done), 45)
+    if screen.find(text(review), column_region(screen, todo)):
+        raise AssertionError("The second window still shows the moved card in the source column.")
+    screen.snapshot(f"wekan-{suffix.lower()}-second-window-moved-card")
+    check_details(screen, review, suffix, authoring=True)
+    test_filter(screen, suffix)
+
+
+def reopen(screen, suffixes, expected_theme):
+    screen.close_app("WeKan")
+    screen.open_app("WeKan")
+    screen.wait_for(text(BOARD) + r"|Username or email|用户名\s*或", APP, 240)
+    if screen.find(r"Username or email|用户名\s*或", AUTH):
+        login(screen, PRIMARY)
+    screen.wait_for(text(BOARD), APP, 240)
+    enter_board(screen)
+    if screen.dominant_color(THEME_SAMPLE) != expected_theme:
+        raise AssertionError("The saved WeKan board colour changed after closing all windows.")
+    for suffix in suffixes:
+        screen.wait_for(text("Review " + suffix), column_region(screen, "Done " + suffix), 45)
+        check_details(screen, "Review " + suffix, suffix, authoring=False)
+    screen.snapshot(f"wekan-after-reopen-{len(suffixes)}")
+
+
+def run(screen):
+    register(screen, PRIMARY)
+    logout(screen, PRIMARY)
+    login(screen, PRIMARY)
+    create_board(screen, BOARD)
+    round_board(screen, "First")
+    # The board colour is a user setting, so it is selected by the original
+    # board menu and verified again after both cold reopens.
+    prior_theme = screen.dominant_color(THEME_SAMPLE)
+    screen.click_text(r"Board Settings|Board Menu|看板设置", TOOLBAR)
+    screen.click_text(r"Change Color|Change Colour|更改颜色|颜色", APP)
+    screen.click_text(r"Orange|橙色", APP)
+    expected_theme = screen.dominant_color(THEME_SAMPLE)
+    if expected_theme == prior_theme:
+        raise AssertionError("The WeKan board colour did not change when the menu action ran.")
+    screen.snapshot("wekan-theme-before-close")
+    reopen(screen, ["First"], expected_theme)
+    go_to_boards(screen)
+    logout(screen, PRIMARY)
+    register(screen, SECONDARY)
+    logout(screen, SECONDARY)
+    login(screen, PRIMARY)
+    create_board(screen, "Second Board")
+    go_to_boards(screen)
+    enter_board(screen)
+    round_board(screen, "Second")
+    reopen(screen, ["First", "Second"], expected_theme)

@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      ACDEV_VM_DIR: ${{ runner.temp }}/dopame-vm-1122
-      VM_EVIDENCE: ${{ runner.temp }}/dopame-vm-evidence
       DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
       DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
     steps:
@@ -30,7 +28,9 @@ jobs:
       - name: Install official acdev 1.2.3 and QEMU
         shell: bash
         run: |
-          mkdir -p "$VM_EVIDENCE"
+          printf 'ACDEV_VM_DIR=%s/dopame-vm-1122\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'VM_EVIDENCE=%s/dopame-vm-evidence\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/dopame-vm-evidence"
           bash tools/install-acdev-1.2.3.sh
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf

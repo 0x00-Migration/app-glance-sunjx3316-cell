@@ -18,6 +18,7 @@ THEME_SAMPLE = (900, 67, 990, 95)
 PRIMARY_BUTTON = (33, 102, 148)
 CARD_PANEL = (438, 124, 1030, 705)
 CARD_CAPTION = (477, 83, 650, 116)
+MOVED_CARD_BADGES = (239, 361, 435, 494)
 DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16"
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
@@ -265,7 +266,7 @@ def add_card_label(screen, suffix):
     elif not screen.find(text(label), (451, 193, 642, 239)):
         screen.press(546, 145)
     screen.press(905, 245)
-    card_text(screen, text(label))
+    screen.wait_for(text(label), MOVED_CARD_BADGES, 20)
 
 
 def add_due_date(screen, suffix):
@@ -290,8 +291,8 @@ def add_checklist(screen, suffix):
     _, y = card_text(screen, r"Checklist(?:s)?|清\s*单", (470, 135, 630, 564))
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-location")
     focus_area = (454, min(704, y + 8), 943, min(705, y + 175))
-    for offset in (38, 55, 74):
-        screen.press(477, y + offset)
+    for offset in (36, 43):
+        screen.press(484, y + offset)
         time.sleep(0.3)
         if screen.has_keyboard_focus(focus_area, minimum=105):
             break
@@ -325,7 +326,7 @@ def attach_image(screen, suffix):
     filename = f"proof-{suffix.lower()}.png"
     _, y = card_text(screen, r"Attachments|附\s*件", (470, 135, 630, 564))
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-location")
-    screen.press(477, y + 38)
+    screen.press(470, y + 42)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
     screen.click_text(r"Computer|本\s*机|电\s*脑|从\s*设\s*备", CARD_PANEL, timeout=16)
     screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
@@ -368,7 +369,7 @@ def check_details(screen, card, suffix, authoring):
     checklist = "Checklist " + suffix
     label = "Label " + suffix
     filename = f"proof-{suffix.lower()}.png"
-    card_text(screen, text(label))
+    screen.wait_for(text(label), MOVED_CARD_BADGES, 25)
     card_text(screen, DATE_VALUE)
     card_text(screen, text(checklist))
     card_text(screen, text(comment))
@@ -385,19 +386,28 @@ def test_filter(screen, suffix):
     mark = "Label " + suffix
     review = "Review " + suffix
     control = "Control " + suffix
-    screen.click(778, 96)
-    screen.click_text(text(mark), APP)
-    screen.wait_for(text(review), APP)
-    if screen.find(text(control), APP):
+    cards = (232, 301, 435, 699)
+    side = (871, 219, 1275, 692)
+    screen.press(778, 96)
+    for _ in range(15):
+        if option := screen.find(text(mark), side):
+            break
+        screen.scroll(1123, 614, 8)
+    else:
+        raise AssertionError("The original filter sidebar never displayed the saved label")
+    screen.press(*option)
+    screen.wait_for(text(review), cards)
+    if screen.find(text(control), cards):
         raise AssertionError("The unlabelled comparison card survived inclusive filtering.")
-    screen.click_text(text(mark), APP)
-    screen.wait_for(text(control), APP)
-    if screen.find(text(review), APP):
+    screen.press(*option)
+    screen.wait_for(text(control), cards)
+    if screen.find(text(review), cards):
         raise AssertionError("The labelled card survived an exclusion filter.")
-    screen.click_text(text(mark), APP)
-    screen.wait_for(text(review), APP)
-    screen.wait_for(text(control), APP)
-    screen.key("Escape")
+    screen.press(*option)
+    screen.wait_for(text(review), cards)
+    screen.wait_for(text(control), cards)
+    screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")
+    screen.press(1256, 176)
 
 
 def round_board(screen, board, suffix):

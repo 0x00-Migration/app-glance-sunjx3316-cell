@@ -19,6 +19,7 @@ REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
 ADD_BOARD = r"Add (a )?Board|添\s*加\s*看\s*板|新\s*(?:增|建)\s*看\s*板"
 SUBMIT = r"^(Add|Create|Save|添\s*加|新\s*增|创\s*建|保\s*存|确\s*定)$"
 SIGN_UP = r"^(Create Account|创\s*建\s*账\s*户)$"
+BOARD_FILTER = r"Filter|筛\s*选|过\s*滤"
 
 
 def text(value):
@@ -116,27 +117,29 @@ def go_to_boards(screen):
 
 def enter_board(screen, board=BOARD):
     screen.click_text(text(board), APP, timeout=60)
-    screen.wait_for(r"Filter|筛选|过滤", TOOLBAR, timeout=120)
+    screen.wait_for(BOARD_FILTER, TOOLBAR, timeout=120)
 
 
 def create_board(screen, name):
     screen.click_text(ADD_BOARD, APP)
-    x, y = screen.wait_for(r"Board (title|name)|(?:面\s*板|看\s*板)\s*(名\s*称|标\s*题)|^Title$|^标\s*题$", APP)
-    screen.click(x, y)
+    # The pinned template autofocuses its textarea. Its blue confirm button
+    # is 282px below the dialog heading and may not be legible to OCR.
+    x, y = screen.wait_for(r"Create Board|创\s*建\s*看\s*板", APP, timeout=15)
     screen.fill(name)
-    screen.click_text(SUBMIT, APP)
+    screen.wait_for(text(name), (max(0, x - 30), y + 45, min(1280, x + 300), y + 160), timeout=15)
+    screen.click(x + 24, y + 281)
     screen.wait_for(text(name), TOOLBAR, 120)
-    screen.wait_for(r"Filter|筛选|过滤", TOOLBAR, 120)
+    screen.wait_for(BOARD_FILTER, TOOLBAR, 120)
+    screen.snapshot("wekan-board-" + name.lower().replace(" ", "-"))
 
 
 def add_list(screen, name):
     # An empty board uses the large Add List button; a populated board
     # exposes the same text at the end of the current lane.
     screen.click_text(r"Add (a )?List|添加列表|新增列表", APP)
-    x, y = screen.wait_for(r"(List (title|name)|Enter list|列\s*表\s*(标\s*题|名\s*称)|^Title$|^标\s*题$)", APP)
-    screen.click(x, y)
+    screen.wait_for(r"^(Save|保\s*存)$", APP, timeout=15)
     screen.fill(name)
-    screen.click_text(SUBMIT, APP)
+    screen.click_text(r"^(Save|保\s*存)$", APP)
     screen.wait_for(rf"^{re.escape(name)}$", APP, 45)
 
 
@@ -147,9 +150,9 @@ def column_region(screen, column):
 
 def add_card(screen, column, title):
     rect = column_region(screen, column)
-    screen.click_text(r"Add (a )?Card|添加卡片|新增卡片", rect)
-    x, y = screen.wait_for(r"Enter a title|Card title|卡片标题|输入标题", rect)
-    screen.click(x, y)
+    screen.click_text(r"Add (a )?Card|添\s*加\s*卡\s*片|新\s*增\s*卡\s*片", rect)
+    # WeKan's card composer focuses an unlabeled freeform textarea.
+    time.sleep(0.5)
     screen.fill(title)
     screen.click_text(SUBMIT, rect)
     screen.wait_for(text(title), rect)
@@ -224,7 +227,7 @@ def test_filter(screen, suffix):
     mark = "Label " + suffix
     review = "Review " + suffix
     control = "Control " + suffix
-    screen.click_text(r"^Filter$|筛选|过滤", TOOLBAR)
+    screen.click_text(BOARD_FILTER, TOOLBAR)
     screen.click_text(text(mark), APP)
     screen.wait_for(text(review), APP)
     if screen.find(text(control), APP):

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [puter, wekan]
+        app: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-only]') && '["wekan"]' || '["puter", "wekan"]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}

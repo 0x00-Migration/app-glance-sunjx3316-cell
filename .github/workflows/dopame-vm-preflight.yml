@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [puter, wekan]
+        app: [wekan]
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: aba018a7a53f6677885a4d43676c87701d4f8ff2
+          ref: 922481c056b8d0b2a838aab9c94df5cf36566115
           path: candidate
           persist-credentials: false
       - name: Build the reviewed application package

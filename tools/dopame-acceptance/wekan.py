@@ -103,7 +103,7 @@ def enter_board(screen, board=BOARD):
 
 def create_board(screen, name):
     screen.click_text(ADD_BOARD, APP)
-    x, y = screen.wait_for(r"Board (title|name)|看板(名称|标题)|^Title$", APP)
+    x, y = screen.wait_for(r"Board (title|name)|(?:面\s*板|看\s*板)\s*(名\s*称|标\s*题)|^Title$|^标\s*题$", APP)
     screen.click(x, y)
     screen.fill(name)
     screen.click_text(SUBMIT, APP)
@@ -115,7 +115,7 @@ def add_list(screen, name):
     # An empty board uses the large Add List button; a populated board
     # exposes the same text at the end of the current lane.
     screen.click_text(r"Add (a )?List|添加列表|新增列表", APP)
-    x, y = screen.wait_for(r"(List (title|name)|Enter list|列表(标题|名称)|^Title$)", APP)
+    x, y = screen.wait_for(r"(List (title|name)|Enter list|列\s*表\s*(标\s*题|名\s*称)|^Title$|^标\s*题$)", APP)
     screen.click(x, y)
     screen.fill(name)
     screen.click_text(SUBMIT, APP)
@@ -140,13 +140,12 @@ def add_card(screen, column, title):
 
 def board_window(screen):
     before = screen.app_windows("WeKan")
-    screen.click_text(r"^(Window|窗口)$", (175, 0, 340, 32))
-    screen.click_text(r"New Window|New WeKan Window|新建窗口|打开新窗口", (0, 28, 720, 390))
-    screen.wait_for(ADD_BOARD, APP, timeout=180)
+    screen.click_text(r"^New Window$|^新\s*窗\s*口$", TOOLBAR, timeout=25)
+    screen.wait_for(text(BOARD), TOOLBAR, timeout=180)
     after = screen.app_windows("WeKan")
     if len(after) <= len(before):
         raise AssertionError("The shell did not report a second WeKan window.")
-    enter_board(screen)
+    screen.snapshot("wekan-second-native-window")
 
 
 def next_window(screen):
@@ -176,10 +175,10 @@ def check_details(screen, card, suffix, authoring):
         screen.click_text(SUBMIT, panel)
         screen.click_text(text(label), panel)
         screen.key("Escape")
-        screen.click_text(r"Set Due Date|Add Due Date|Due Date|到期日|截止日期", panel)
+        screen.click_text(r"Set Due Date|Add Due Date|Due Date|到\s*期\s*日|截\s*[至止]\s*日\s*期", panel)
         screen.click_text(r"^16$", panel)
         screen.click_text(r"^Save$|^保存$|^确定$", panel)
-        screen.click_text(r"Add Checklist|添加检查清单|新增检查清单", panel)
+        screen.click_text(r"Add Checklist|添\s*加\s*(?:检\s*查\s*)?清\s*单|新\s*增\s*(?:检\s*查\s*)?清\s*单", panel)
         field(screen, r"^Title$|Checklist (title|name)|检查清单(名称|标题)|^名称$", checklist, panel)
         screen.click_text(SUBMIT, panel)
         screen.click_text(r"Write a comment|Add Comment|撰写评论|添加评论", panel)

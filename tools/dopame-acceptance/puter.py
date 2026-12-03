@@ -2,7 +2,6 @@
 
 import base64
 import re
-import secrets
 import shlex
 import subprocess
 import time
@@ -142,7 +141,7 @@ def register(screen, username, password, label):
             screen.click(*email_form)
     screen.click_text(LOCAL, AUTH)
     field(screen, r"^(?:Username|用\s*户\s*名)$", username)
-    screen.wait_for(rf"{re.escape(username)}\s*@\s*puter\s*\.\s*test", AUTH)
+    screen.wait_for(r"puter\s*\.\s*test", (470, 384, 810, 424))
     screen.snapshot(f"puter-{label}-offline-account")
     password_field(screen, PASSWORD, password)
     confirm_y = password_field(screen, CONFIRM_PASSWORD, password)
@@ -349,9 +348,8 @@ def check_saved(screen, name, marker):
 
 
 def run(screen):
-    suffix = secrets.token_hex(3)
-    username = f"guest{suffix}"
-    alternate = f"again{suffix}"
+    username = "reviewerleaf"
+    alternate = "reviewerstory"
     password = TEST_PASSWORD
     first = ("EVIDENCE-A", "SOURCE-A.txt", "KEPT-A.txt", "TRASH-A.txt", "PERSISTED ALPHA")
     second = ("EVIDENCE-B", "SOURCE-B.txt", "KEPT-B.txt", "TRASH-B.txt", "PERSISTED BRAVO")

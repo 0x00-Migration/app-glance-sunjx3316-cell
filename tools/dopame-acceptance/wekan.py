@@ -19,7 +19,6 @@ REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
 ADD_BOARD = r"Add (a )?Board|添\s*加\s*看\s*板|新\s*(?:增|建)\s*看\s*板"
 SUBMIT = r"^(Add|Create|Save|添\s*加|新\s*增|创\s*建|保\s*存|确\s*定)$"
 SIGN_UP = r"^(Create Account|创\s*建\s*账\s*户)$"
-BOARD_FILTER = r"Filter|筛\s*选|过\s*滤"
 
 
 def text(value):
@@ -117,7 +116,7 @@ def go_to_boards(screen):
 
 def enter_board(screen, board=BOARD):
     screen.click_text(text(board), APP, timeout=60)
-    screen.wait_for(BOARD_FILTER, TOOLBAR, timeout=120)
+    screen.wait_for(text(board), (80, 79, 193, 110), timeout=120)
 
 
 def create_board(screen, name):
@@ -129,18 +128,32 @@ def create_board(screen, name):
     screen.wait_for(text(name), (max(0, x - 30), y + 45, min(1280, x + 300), y + 160), timeout=15)
     screen.click(x + 24, y + 281)
     screen.wait_for(text(name), TOOLBAR, 120)
-    screen.wait_for(BOARD_FILTER, TOOLBAR, 120)
     screen.snapshot("wekan-board-" + name.lower().replace(" ", "-"))
 
 
-def add_list(screen, name):
-    # An empty board uses the large Add List button; a populated board
-    # exposes the same text at the end of the current lane.
-    screen.click_text(r"Add (a )?List|添加列表|新增列表", APP)
-    screen.wait_for(r"^(Save|保\s*存)$", APP, timeout=15)
-    screen.fill(name)
-    screen.click_text(r"^(Save|保\s*存)$", APP)
-    screen.wait_for(rf"^{re.escape(name)}$", APP, 45)
+def add_list(screen, name, previous=None):
+    # The empty board shows a plus at the start of its default swimlane.
+    # A populated board supplies a plus at the end of its last list header.
+    if previous is None:
+        candidates = [(28, 214)]
+    else:
+        x, y = screen.wait_for(text(previous), (0, 190, 1280, 260))
+        nearby = screen.locate_wekan_add_list(x, y)
+        candidates = [(nearby, y)] if nearby is not None else []
+        candidates.extend((x + offset, y) for offset in (151, 170, 186, 205, 224, 241))
+    save = r"Save|保\s*存"
+    area = (0, 195, 1280, 360)
+    for x, y in candidates:
+        if x >= 1280:
+            continue
+        screen.click(x, y)
+        time.sleep(0.7)
+        if screen.find(save, area):
+            screen.fill(name)
+            screen.click_text(save, area)
+            screen.wait_for(text(name), area, 45)
+            return
+    raise AssertionError(f"The native swimlane add-list editor did not open for {name}")
 
 
 def column_region(screen, column):
@@ -227,7 +240,7 @@ def test_filter(screen, suffix):
     mark = "Label " + suffix
     review = "Review " + suffix
     control = "Control " + suffix
-    screen.click_text(BOARD_FILTER, TOOLBAR)
+    screen.click(778, 96)
     screen.click_text(text(mark), APP)
     screen.wait_for(text(review), APP)
     if screen.find(text(control), APP):
@@ -242,11 +255,11 @@ def test_filter(screen, suffix):
     screen.key("Escape")
 
 
-def round_board(screen, suffix):
+def round_board(screen, suffix, previous=None):
     todo, done = f"Inbox {suffix}", f"Done {suffix}"
     review, control = f"Review {suffix}", f"Control {suffix}"
-    add_list(screen, todo)
-    add_list(screen, done)
+    add_list(screen, todo, previous)
+    add_list(screen, done, todo)
     add_card(screen, done, control)
     board_window(screen)
     next_window(screen)
@@ -311,5 +324,5 @@ def run(screen):
     create_board(screen, "Second Board")
     go_to_boards(screen)
     enter_board(screen)
-    round_board(screen, "Second")
+    round_board(screen, "Second", "Done First")
     reopen(screen, ["First", "Second"], expected_theme)

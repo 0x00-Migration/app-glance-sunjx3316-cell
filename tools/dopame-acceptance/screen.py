@@ -183,6 +183,26 @@ class Screen:
             colors = Counter(frame.convert("RGB").crop(rect).getdata())
         return colors.most_common(1)[0][0]
 
+    def locate_wekan_add_list(self, x, y):
+        from PIL import Image
+
+        self._capture(self.last_screen)
+        with Image.open(self.last_screen) as frame:
+            view = frame.convert("RGB")
+            for column in range(x + 120, min(x + 252, view.width - 6)):
+                for row in range(max(0, y - 6), y + 7):
+                    middle = view.getpixel((column, row))
+                    if sum(middle) >= 525:
+                        continue
+                    horizontal = [(column + offset, row) for offset in (-4, 4)]
+                    vertical = [(column, row + offset) for offset in (-4, 4)]
+                    corners = [(column + dx, row + dy) for dx in (-4, 4) for dy in (-4, 4)]
+                    if all(sum(view.getpixel(point)) < 540 for point in horizontal + vertical) and all(
+                        sum(view.getpixel(point)) > 575 for point in corners
+                    ):
+                        return column
+        return None
+
     def wait_for_cover(self, source, rect, timeout=45):
         """The fixture contains three pale blue rectangles separated by dark blue."""
         from PIL import Image

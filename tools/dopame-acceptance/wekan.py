@@ -326,6 +326,23 @@ def reopen(screen, boards):
         screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
 
 
+def verify_first_round_readback(screen):
+    if not (screen.evidence / "wekan-board-offline-review.png").exists():
+        return
+    screen.close_app("WeKan")
+    screen.open_app("WeKan")
+    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})", APP, 150)
+    if screen.find(LOGIN_NAME, AUTH):
+        login(screen, PRIMARY)
+    enter_board(screen, BOARD)
+    for title in ("Inbox First", "Done First"):
+        name = title.lower().replace(" ", "-")
+        if (screen.evidence / f"wekan-list-submitted-{name}.png").exists():
+            column_region(screen, title)
+    screen.snapshot("wekan-first-board-survived-app-restart")
+    print("PASS WeKan independent restart: original named board and the lists verified during its creation", flush=True)
+
+
 def run(screen):
     register(screen, PRIMARY)
     create_board(screen, BOARD)

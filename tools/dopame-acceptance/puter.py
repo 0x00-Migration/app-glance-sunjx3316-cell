@@ -267,6 +267,9 @@ def rename_and_trash(screen, original, renamed, kept, label):
     screen.click_text(r"^(?:Rename|重\s*命\s*名)$", APP)
     screen.fill(renamed)
     screen.key("Return")
+    # This release commits on blur. A click in the first Files view's empty
+    # space also works when the guest leaves focus in the input after Enter.
+    screen.press(538, 402)
     row = screen.wait_for(new_stem, VISIBLE_DASHBOARD_ROWS)
     screen.wait_for(token(renamed), EXPLORER_FILES)
     wait_absent(screen, token(original), EXPLORER_FILES)
@@ -344,6 +347,16 @@ def check_saved(screen, name, marker):
     open_editor(screen, name)
     screen.wait_for(re.escape(marker), APP, timeout=30)
     back_to_files(screen, name)
+
+
+def verify_first_round_readback(screen):
+    if not (screen.evidence / "puter-round-1-retained-saved-editor.png").exists():
+        return
+    reopen(screen, "reviewerleaf", TEST_PASSWORD, "readback-after-earlier-check")
+    open_folder(screen, "EVIDENCE-A")
+    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
+    screen.snapshot("puter-first-round-file-survived-app-restart")
+    print("PASS Puter independent restart: original account, directory and modified first-round file", flush=True)
 
 
 def run(screen):

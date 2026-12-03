@@ -135,24 +135,39 @@ def add_list(screen, name, previous=None):
     # The empty board shows a plus at the start of its default swimlane.
     # A populated board supplies a plus at the end of its last list header.
     if previous is None:
-        candidates = [(28, 214)]
+        candidates = [(28, 214), (29, 217), (32, 211), (25, 214)]
     else:
         x, y = screen.wait_for(text(previous), (0, 190, 1280, 260))
         nearby = screen.locate_wekan_add_list(x, y)
         candidates = [(nearby, y)] if nearby is not None else []
         candidates.extend((x + offset, y) for offset in (151, 170, 186, 205, 224, 241))
-    save = r"Save|保\s*存"
-    area = (0, 195, 1280, 360)
+    save = r"^Save$|保\s*存"
+    area = (0, 190, 1280, 430)
     for x, y in candidates:
         if x >= 1280:
             continue
-        screen.click(x, y)
-        time.sleep(0.7)
-        if screen.find(save, area):
-            screen.fill(name)
-            screen.click_text(save, area)
-            screen.wait_for(text(name), area, 45)
-            return
+        screen.press(x, y)
+        time.sleep(1)
+        field = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", area)
+        confirm = screen.find(save, area)
+        if field is None and confirm is None:
+            screen.key("Return")
+            time.sleep(0.7)
+            field = screen.find(r"^Add (?:a )?List$|添\s*加\s*列\s*表", area)
+            confirm = screen.find(save, area)
+            if field is None and confirm is None:
+                continue
+        screen.snapshot("wekan-list-composer-" + name.lower().replace(" ", "-"))
+        if field is not None:
+            screen.press(*field)
+        screen.fill(name)
+        candidate = screen.wait_for(text(name), area, 10)
+        if confirm is None:
+            confirm = screen.wait_for(save, area, 12)
+        screen.press(*confirm)
+        screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
+        screen.snapshot("wekan-list-created-" + name.lower().replace(" ", "-"))
+        return
     raise AssertionError(f"The native swimlane add-list editor did not open for {name}")
 
 
@@ -174,8 +189,9 @@ def add_card(screen, column, title):
 
 def board_window(screen):
     before = screen.app_windows("WeKan")
-    screen.click_text(r"^New Window$|^新\s*窗\s*口$", TOOLBAR, timeout=25)
-    screen.wait_for(text(BOARD), TOOLBAR, timeout=180)
+    action = screen.find(r"^New Window$|^新\s*窗\s*口$", (932, 78, 1012, 112))
+    screen.press(*(action or (985, 96)))
+    screen.wait_for(text(BOARD), (80, 79, 193, 110), timeout=180)
     after = screen.app_windows("WeKan")
     if len(after) <= len(before):
         raise AssertionError("The shell did not report a second WeKan window.")

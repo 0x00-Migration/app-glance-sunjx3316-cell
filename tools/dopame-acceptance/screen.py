@@ -72,6 +72,9 @@ class Screen:
     def click(self, x, y, button=1):
         self._input("move", x, y, "click", button)
 
+    def press(self, x, y):
+        self._input("move", x, y, "pause", 0.25, "mousedown", 1, "pause", 0.12, "mouseup", 1)
+
     def right_click(self, x, y):
         self.click(x, y, button=3)
 

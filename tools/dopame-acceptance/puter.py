@@ -304,12 +304,14 @@ def check_view(screen, name):
 
 
 def set_view(screen, name):
+    if name == "list" and screen.find(r"^(?:Name|名\s*称)$", (480, 126, 1040, 165)):
+        return
     click_file_tool(screen, "view")
     options = {
-        "grid": r"^(?:Grid|网\s*格)$",
-        "list": r"^(?:List|列\s*表)$",
+        "grid": r"^(?:[✓√]\s*)?(?:Grid|网\s*格)$",
+        "list": r"^(?:[✓√]\s*)?(?:List|列\s*表)$",
     }
-    screen.click_text(options[name], (720, 96, 1040, 340))
+    screen.click_text(options[name], (665, 120, 878, 211))
     check_view(screen, name)
 
 

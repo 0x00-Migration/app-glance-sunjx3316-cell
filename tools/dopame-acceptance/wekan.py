@@ -93,9 +93,9 @@ def logout(screen, account):
     screen.wait_for(text(account), account_area, timeout=12)
     # The registered user's avatar is the actual menu button on this toolbar.
     screen.click(1175, 95)
-    screen.wait_for(r"Member Settings|成\s*员\s*设\s*置", (40, 75, 355, 126), timeout=15)
-    profile_menu = (50, 122, 600, 699)
-    signout = r"^(?:Log Out|Sign Out|退\s*出(?:登\s*录)?|注\s*销)$"
+    screen.wait_for(r"Member Settings|成\s*员\s*设\s*置|显\s*示.+依\s*赖\s*关\s*系", (48, 120, 445, 232), timeout=15)
+    profile_menu = (49, 119, 585, 698)
+    signout = r"(?:Log Out|Sign Out|退\s*出(?:\s*登\s*录)?|注\s*销)\s*$"
     for _ in range(7):
         command = screen.find(signout, profile_menu)
         if command:
@@ -282,8 +282,6 @@ def reopen(screen, suffixes, expected_theme):
 
 def run(screen):
     register(screen, PRIMARY)
-    logout(screen, PRIMARY)
-    login(screen, PRIMARY)
     create_board(screen, BOARD)
     round_board(screen, "First")
     # The board colour is a user setting, so it is selected by the original
@@ -297,6 +295,11 @@ def run(screen):
         raise AssertionError("The WeKan board colour did not change when the menu action ran.")
     screen.snapshot("wekan-theme-before-close")
     reopen(screen, ["First"], expected_theme)
+    go_to_boards(screen)
+    logout(screen, PRIMARY)
+    login(screen, PRIMARY)
+    enter_board(screen)
+    screen.wait_for(text("Review First"), column_region(screen, "Done First"))
     go_to_boards(screen)
     logout(screen, PRIMARY)
     register(screen, SECONDARY)

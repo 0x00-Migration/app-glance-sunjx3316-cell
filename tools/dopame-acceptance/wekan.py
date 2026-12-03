@@ -306,19 +306,14 @@ def add_checklist(screen, suffix):
     screen.press(px, py)
     time.sleep(0.8)
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-activated")
-    actions = (458, y + 57, 680, min(705, y + 211))
-    save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
-    if save is None:
-        for _ in range(28):
-            if screen.has_keyboard_focus((px - 18, py - 15, px + 20, py + 16)):
-                screen.key("Return")
-                time.sleep(0.6)
-                save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
-                break
-            screen.key("Tab")
-    if save is None:
-        raise AssertionError("The original checklist editor did not show its Save button")
     focus_area = (454, min(704, y + 8), 943, min(705, y + 175))
+    actions = (458, y + 45, 700, min(705, y + 230))
+    save = screen.filled_button(actions, PRIMARY_BUTTON, min_width=57)
+    if save is None and screen.has_keyboard_focus(focus_area, minimum=105):
+        screen.scroll(850, 598, 8)
+        save = screen.filled_button((458, max(145, y - 220), 700, 705), PRIMARY_BUTTON, min_width=57)
+    if save is None:
+        raise AssertionError("A real mouse click did not open the original checklist editor and Save button")
     if not screen.has_keyboard_focus(focus_area, minimum=105):
         screen.press(635, save[1] - 45)
     if not screen.has_keyboard_focus(focus_area, minimum=105):

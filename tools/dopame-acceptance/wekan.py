@@ -92,28 +92,26 @@ def login(screen, account):
     screen.click(632, y + 191)
     screen.key("ctrl-a")
     screen.type_password(PASSWORD)
-    screen.click_text(SIGN_IN, (480, 540, 805, 790))
+    button_area = (500, y + 225, 784, min(710, y + 330))
+    submit = screen.filled_button(button_area, PRIMARY_BUTTON, min_width=110)
+    screen.press(*(submit or screen.wait_for(SIGN_IN, (480, 540, 805, 711))))
     screen.wait_for(ADD_BOARD, APP, timeout=120)
+    screen.snapshot(f"wekan-signed-in-{account}")
 
 
 def logout(screen, account):
     account_area = (1155, 66, 1280, 122)
     screen.wait_for(text(account), account_area, timeout=12)
     # The registered user's avatar is the actual menu button on this toolbar.
-    screen.click(1175, 95)
-    screen.wait_for(r"Member Settings|成\s*员\s*设\s*置|显\s*示.+依\s*赖\s*关\s*系", (48, 120, 445, 232), timeout=15)
-    profile_menu = (49, 119, 585, 698)
-    signout = r"(?:Log Out|Sign Out|退\s*出(?:\s*登\s*录)?|注\s*销)\s*$"
-    for _ in range(7):
-        command = screen.find(signout, profile_menu)
-        if command:
-            screen.click(*command)
-            break
-        screen.scroll(222, 595, 6)
-        time.sleep(0.5)
-    else:
-        raise AssertionError("The member-settings menu did not reveal the sign-out action.")
+    screen.press(1175, 95)
+    screen.wait_for(r"^Member Settings$|成\s*员\s*设\s*置|显\s*示\s*我\s*的\s*依\s*赖\s*关\s*系", timeout=18)
+    screen.scroll(222, 595, 70)
+    screen.snapshot(f"wekan-signout-menu-{account}")
+    # Start just beyond the icon so an exact label selects only this session.
+    signout = r"^(?:Log Out|Sign Out|退\s*出(?:\s*登\s*录)?|注\s*销)$"
+    screen.press(*screen.wait_for(signout, (86, 121, 335, 699), timeout=22))
     screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
+    screen.snapshot(f"wekan-signed-out-{account}")
 
 
 def go_to_boards(screen):

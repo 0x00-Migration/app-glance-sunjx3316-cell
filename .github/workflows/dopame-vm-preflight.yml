@@ -13,6 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
+      ACDEV_VM_TRANSPORT: tcp
       DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
       DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
     steps:
@@ -33,10 +34,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/dopame-vm-evidence"
           bash tools/install-acdev-1.2.3.sh
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-utils ovmf acl \
+            mesa-vulkan-drivers libfontconfig1 libgstreamer-plugins-base1.0-0 \
+            libgstreamer1.0-0 libpipewire-0.3-0t64
           qemu-system-x86_64 --version
-          printf 'KVM access: '
-          if [[ -r /dev/kvm && -w /dev/kvm ]]; then printf 'yes\n'; else printf 'no (TCG fallback)\n'; fi
+          if [[ ! -c /dev/kvm ]]; then
+            if grep -qw vmx /proc/cpuinfo; then sudo modprobe kvm_intel || true; fi
+            if grep -qw svm /proc/cpuinfo; then sudo modprobe kvm_amd || true; fi
+          fi
+          if [[ -c /dev/kvm ]]; then
+            sudo setfacl -m "u:$USER:rw" /dev/kvm
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            echo "::error::This hosted runner did not expose a usable /dev/kvm. The November 22 installer timed out in software emulation."
+            exit 1
+          fi
+          ls -l /dev/kvm
+          echo "KVM access: yes"
           df -h "$RUNNER_TEMP"
       - name: Build the reviewed Glance package
         shell: bash
@@ -48,7 +62,7 @@ jobs:
           acdev build
           acdev check .acde
       - name: Verify and prepare the exact November 22 ISO
-        timeout-minutes: 19
+        timeout-minutes: 14
         shell: bash
         run: |
           mkdir -p "$ACDEV_VM_DIR/images"

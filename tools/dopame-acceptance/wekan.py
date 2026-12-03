@@ -302,6 +302,7 @@ def add_checklist(screen, suffix):
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-location")
     plus = screen.gray_plus((463, y + 20, 518, min(705, y + 76)))
     px, py = plus or (484, y + 36)
+    print(f"Checklist plus guest coordinates {px},{py}", flush=True)
     screen.press(px, py)
     time.sleep(0.8)
     screen.snapshot(f"wekan-{suffix.lower()}-checklist-activated")
@@ -444,6 +445,8 @@ def test_filter(screen, suffix):
     screen.wait_for(text(review), cards)
     screen.wait_for(text(control), cards)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")
+    screen.scroll(1144, 600, -85)
+    time.sleep(0.5)
     screen.press(1256, 176)
 
 
@@ -489,7 +492,15 @@ def round_board(screen, board, suffix):
 def set_board_color(screen):
     prior = screen.dominant_color(THEME_SAMPLE)
     screen.press(1246, 135)
-    screen.click_text(r"Board Settings|Board Menu|看\s*板\s*设\s*置", APP)
+    side = (864, 159, 1275, 529)
+    settings = r"Board Settings|Board Menu|看\s*板\s*设\s*置"
+    if not screen.find(settings, side):
+        screen.scroll(1144, 567, -62)
+        if screen.find(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (870, 187, 1115, 228)):
+            screen.press(880, 205)
+    screen.snapshot("wekan-board-settings-menu")
+    screen.click_text(settings, side, timeout=20)
+    screen.snapshot("wekan-board-color-entry")
     screen.click_text(r"Change Color|Change Colour|更\s*改\s*颜\s*色", APP)
     swatch = screen.find(r"wisteria", APP) or screen.filled_button((150, 151, 1275, 676), (142, 68, 173), min_width=19)
     if swatch is None:

@@ -5,7 +5,10 @@ import hashlib
 import re
 import secrets
 import shlex
+import subprocess
 import time
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 APP = (240, 90, 1040, 690)
@@ -36,6 +39,7 @@ CONFLICT = r"文\s*件\s*已\s*在\s*其\s*他\s*窗\s*口\s*修\s*改"
 DISCARD_AND_CLOSE = r"放\s*弃\s*更\s*改\s*并\s*关\s*闭"
 NEW_WINDOW = r"New Window|新\s*窗\s*口"
 FIXTURE_DIR = "/home/tester/puter-acceptance-inputs"
+TEST_PASSWORD = "Ace7.paper"
 
 
 def token(text):
@@ -48,11 +52,47 @@ def field(screen, label, value):
     screen.fill(value)
 
 
+def read_revealed_password(screen):
+    from PIL import Image
+
+    # In the original form the next tab stop is the password eye button.
+    # Keep its temporary image outside the published evidence directory.
+    screen.key("Tab")
+    screen.key("space")
+    try:
+        with TemporaryDirectory(prefix="puter-guest-password-") as temporary:
+            frame = Path(temporary) / "frame.png"
+            crop = Path(temporary) / "auth.png"
+            time.sleep(0.25)
+            screen._capture(frame)
+            with Image.open(frame) as image:
+                region = image.crop(AUTH)
+                region.resize((region.width * 3, region.height * 3)).save(crop)
+            return subprocess.check_output(
+                ["tesseract", str(crop), "stdout", "--psm", "11", "-l", "eng"],
+                stderr=subprocess.DEVNULL, text=True, timeout=20,
+            )
+    finally:
+        screen.key("space")
+
+
 def password_field(screen, label, value):
-    x, y = screen.wait_for(label, AUTH)
-    screen.click(x, y)
+    screen.click_text(label, AUTH)
     screen.key("ctrl-a")
     screen.type_password(value)
+    visible = read_revealed_password(screen)
+    if not re.search(token(value), visible):
+        # Send the RFB keysyms directly as a fallback when the old guest
+        # translates a shifted event differently from a literal character.
+        screen.click_text(label, AUTH)
+        screen.key("ctrl-a")
+        screen.type(value)
+        visible = read_revealed_password(screen)
+        if not re.search(token(value), visible):
+            shape = "lowercase only" if re.search(token(value.lower()), visible) else "different characters"
+            raise AssertionError(f"Guest password keyboard verification failed ({shape})")
+    x, y = screen.wait_for(label, AUTH)
+    screen.click(x, y)
     return y
 
 
@@ -363,7 +403,7 @@ def run(screen):
     suffix = secrets.token_hex(3)
     username = f"guest{suffix}"
     alternate = f"again{suffix}"
-    password = f"LocalFiles123!{suffix}"
+    password = TEST_PASSWORD
     first = ("EVIDENCE-A", "SOURCE-A.txt", "KEPT-A.txt", "TRASH-A.txt", "PERSISTED ALPHA")
     second = ("EVIDENCE-B", "SOURCE-B.txt", "KEPT-B.txt", "TRASH-B.txt", "PERSISTED BRAVO")
     source = "\ufeffORIGINAL UTF8\r\n本机验收\r\n".encode("utf-8")

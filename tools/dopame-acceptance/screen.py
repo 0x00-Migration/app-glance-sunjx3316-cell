@@ -92,7 +92,7 @@ class Screen:
         self.type(text)
 
     def type_password(self, password):
-        punctuation = {"!": "shift-1", "-": "minus"}
+        punctuation = {"!": "shift-1", "-": "minus", ".": "."}
         actions = []
         for character in password:
             if character in punctuation:

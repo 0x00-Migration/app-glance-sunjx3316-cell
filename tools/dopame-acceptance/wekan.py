@@ -384,6 +384,21 @@ def open_card_details(screen, card, suffix):
     screen.wait_for(text(card), CARD_CAPTION, 18)
 
 
+def close_card_details(screen, card):
+    edge = (441, 180, 456, 605)
+    if screen.has_color(edge, (247, 247, 247), 350):
+        screen.key("Escape")
+    for _ in range(7):
+        if not screen.has_color(edge, (247, 247, 247), 350):
+            return
+        if screen.find(text(card), CARD_CAPTION):
+            screen.press(925, 101)
+        else:
+            # The cover can make the card taller than one burst of wheel events.
+            screen.scroll(850, 598, -48)
+    raise AssertionError("The visible original card details did not close")
+
+
 def check_details(screen, card, suffix, authoring):
     open_card_details(screen, card, suffix)
     if authoring:
@@ -401,9 +416,7 @@ def check_details(screen, card, suffix, authoring):
     screen.snapshot(f"wekan-{suffix.lower()}-details-" + ("created" if authoring else "reopened"))
     screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-" + ("created" if authoring else "reopened"))
-    screen.scroll(850, 598, -68)
-    screen.wait_for(text(card), CARD_CAPTION, 15)
-    screen.press(925, 101)
+    close_card_details(screen, card)
 
 
 def test_filter(screen, suffix):
@@ -460,10 +473,8 @@ def round_board(screen, board, suffix):
     except Exception:
         # A separate detail can fail while the applied label still supports a
         # real filter and the board can independently persist its settings.
-        screen.scroll(850, 598, -68)
-        if screen.find(text(review), CARD_CAPTION):
-            screen.press(925, 101)
         try:
+            close_card_details(screen, review)
             screen.snapshot(f"wekan-{suffix.lower()}-filter-before-independent-check")
             test_filter(screen, suffix)
             print(f"PASS WeKan independent label filter for {board}", flush=True)

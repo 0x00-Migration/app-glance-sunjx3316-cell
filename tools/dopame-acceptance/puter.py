@@ -16,8 +16,9 @@ AUTH = (405, 130, 885, 685)
 ACCOUNT_NAME = (245, 600, 510, 690)
 TOOLBAR = (480, 90, 1040, 144)
 FILE_ROWS = (480, 138, 1040, 650)
-VISIBLE_DASHBOARD_ROWS = (480, 139, 1040, 289)
-EXPLORER_TITLE = (550, 159, 1040, 350)
+VISIBLE_DASHBOARD_ROWS = (476, 165, 591, 244)
+EXPLORER_TITLE = (705, 206, 972, 244)
+EXPLORER_FILES = (598, 251, 1024, 555)
 FILES = r"^(?:Files|文\s*件)$"
 SIGNUP = r"Create (?:Free )?Account|Sign Up|创\s*建\s*(?:免\s*费\s*)?账\s*户|注\s*册"
 LOCAL = r"Use a local account|使\s*用\s*本\s*机\s*账\s*[户号]"
@@ -238,17 +239,13 @@ def edit(screen, name, marker, label):
 
 def open_explorer(screen, directory, original, kept, label):
     screen.click_text(NEW_WINDOW, TOOLBAR)
-    title = screen.wait_for(token(directory), EXPLORER_TITLE)
-    # Keep the explorer visible while making the dashboard's first two file
-    # rows usable above it. Do not close or reopen the observing window.
-    screen.drag(title, (title[0], 320))
-    title = screen.wait_for(token(directory), (550, 246, 1040, 365))
-    explorer_rows = (575, title[1] + 63, 1040, 660)
-    for rect in (VISIBLE_DASHBOARD_ROWS, explorer_rows):
-        for name in (original, kept):
-            screen.wait_for(token(name), rect)
+    screen.wait_for(token(directory), EXPLORER_TITLE)
+    # The floating Explorer leaves the name column visible to its left.
+    # Keep both in place and read the two disjoint areas without switching.
+    for name in (original, kept):
+        screen.wait_for(token(Path(name).stem), VISIBLE_DASHBOARD_ROWS)
+        screen.wait_for(token(name), EXPLORER_FILES)
     screen.snapshot(f"puter-{label}-two-files-views")
-    return explorer_rows
 
 
 def type_at_text_end(screen, text, editor):
@@ -262,20 +259,24 @@ def type_at_text_end(screen, text, editor):
     screen.wait_for(re.escape(text), editor)
 
 
-def rename_and_trash(screen, original, renamed, kept, explorer_rows, label):
-    screen.right_click(*screen.wait_for(token(original), VISIBLE_DASHBOARD_ROWS))
+def rename_and_trash(screen, original, renamed, kept, label):
+    old_stem = token(Path(original).stem)
+    new_stem = token(Path(renamed).stem)
+    kept_stem = token(Path(kept).stem)
+    screen.right_click(*screen.wait_for(old_stem, VISIBLE_DASHBOARD_ROWS))
     screen.click_text(r"^(?:Rename|重\s*命\s*名)$", APP)
     screen.fill(renamed)
-    screen.click(950, 260)
-    row = screen.wait_for(token(renamed), VISIBLE_DASHBOARD_ROWS)
-    screen.wait_for(token(renamed), explorer_rows)
-    wait_absent(screen, token(original), explorer_rows)
+    screen.key("Return")
+    row = screen.wait_for(new_stem, VISIBLE_DASHBOARD_ROWS)
+    screen.wait_for(token(renamed), EXPLORER_FILES)
+    wait_absent(screen, token(original), EXPLORER_FILES)
     screen.snapshot(f"puter-{label}-rename-both-views")
     screen.right_click(*row)
     screen.click_text(r"^(?:Delete|Move to Trash|删\s*除|移\s*到\s*回\s*收\s*站)$", APP)
-    for rect in (VISIBLE_DASHBOARD_ROWS, explorer_rows):
-        wait_absent(screen, token(renamed), rect)
-        screen.wait_for(token(kept), rect)
+    wait_absent(screen, new_stem, VISIBLE_DASHBOARD_ROWS)
+    screen.wait_for(kept_stem, VISIBLE_DASHBOARD_ROWS)
+    wait_absent(screen, token(renamed), EXPLORER_FILES)
+    screen.wait_for(token(kept), EXPLORER_FILES)
     screen.snapshot(f"puter-{label}-trash-both-views")
 
 
@@ -378,8 +379,8 @@ def run(screen):
             edit(screen, original, f"EDITED ROUND {number}", label)
             upload(screen, kept, fixtures)
             edit(screen, kept, marker, label + "-retained")
-            explorer_rows = open_explorer(screen, folder, original, kept, label)
-            rename_and_trash(screen, original, trashed, kept, explorer_rows, label)
+            open_explorer(screen, folder, original, kept, label)
+            rename_and_trash(screen, original, trashed, kept, label)
             mode = "grid" if number == 1 else "list"
             set_view(screen, mode)
             screen.snapshot(f"puter-{label}-{mode}")

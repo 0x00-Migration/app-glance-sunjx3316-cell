@@ -26,6 +26,12 @@ def text(value):
     return r"(?<!\w)" + re.escape(value) + r"(?!\w)"
 
 
+def board_title(value):
+    # Each fixture title starts with a different word. The original toolbar
+    # uses a small typeface, so read the distinct beginning in its own area.
+    return text(value.split(maxsplit=1)[0])
+
+
 def field(screen, label, value, rect=AUTH):
     x, y = screen.wait_for(label, rect)
     screen.click(x, y)
@@ -116,9 +122,9 @@ def go_to_boards(screen):
 
 
 def enter_board(screen, board=BOARD):
-    if not screen.find(text(board), BOARD_TITLE):
+    if not screen.find(board_title(board), BOARD_TITLE):
         screen.click_text(text(board), (268, 226, 1268, 704), timeout=60)
-        screen.wait_for(text(board), BOARD_TITLE, timeout=120)
+        screen.wait_for(board_title(board), BOARD_TITLE, timeout=75)
 
 
 def create_board(screen, name):
@@ -128,8 +134,8 @@ def create_board(screen, name):
     x, y = screen.wait_for(r"Create Board|创\s*建\s*看\s*板", APP, timeout=15)
     screen.fill(name)
     screen.wait_for(text(name), (max(0, x - 30), y + 45, min(1280, x + 300), y + 160), timeout=15)
-    screen.click(x + 24, y + 281)
-    screen.wait_for(text(name), TOOLBAR, 120)
+    screen.press(x + 24, y + 281)
+    screen.wait_for(board_title(name), BOARD_TITLE, 75)
     screen.snapshot("wekan-board-" + name.lower().replace(" ", "-"))
 
 
@@ -172,6 +178,18 @@ def add_list(screen, name, previous=None):
         if confirm is None:
             confirm = screen.wait_for(save, area, 12)
         screen.press(*confirm)
+        button_x, button_y = confirm
+        button_area = (max(0, button_x - 48), button_y - 14, min(1280, button_x + 48), button_y + 14)
+        time.sleep(0.7)
+        if screen.find(save, button_area):
+            # Some native engines give lane panning the initial mouse event.
+            # From the text field, ordinary keyboard focus reaches Save.
+            screen.press(*candidate)
+            for _ in range(1 if previous is None else 2):
+                screen.key("Tab")
+            screen.key("space")
+        if screen.find(save, button_area):
+            raise AssertionError(f"The original form did not submit list {name}")
         screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
         screen.snapshot("wekan-list-created-" + name.lower().replace(" ", "-"))
         return
@@ -198,7 +216,7 @@ def board_window(screen):
     before = screen.app_windows("WeKan")
     action = screen.find(r"^New Window$|^新\s*窗\s*口$", (848, 78, 1170, 112))
     screen.press(*(action or (985, 96)))
-    screen.wait_for(text(BOARD), BOARD_TITLE, timeout=180)
+    screen.wait_for(board_title(BOARD), BOARD_TITLE, timeout=180)
     after = screen.app_windows("WeKan")
     if len(after) <= len(before):
         raise AssertionError("The shell did not report a second WeKan window.")
@@ -209,7 +227,7 @@ def next_window(screen):
     # The desktop task switcher's key chord changes the real native window.
     screen.key("alt-tab")
     time.sleep(2)
-    screen.wait_for(text(BOARD), TOOLBAR, 45)
+    screen.wait_for(board_title(BOARD), BOARD_TITLE, 45)
 
 
 def check_details(screen, card, suffix, authoring):

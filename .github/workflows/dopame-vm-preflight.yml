@@ -81,7 +81,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 2d0ae633d59da507e4373223c66e55cd25b186b9
+          ref: 6477840e716019f3dd33f2bcc5fc87517b6986b1
           path: candidate
           submodules: true
           persist-credentials: false

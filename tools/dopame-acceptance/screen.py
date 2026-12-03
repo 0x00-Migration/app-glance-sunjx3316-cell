@@ -120,10 +120,11 @@ class Screen:
     def choose_download(self, filename):
         dialog = r"(?:Open|Choose File|Select File|打\s*开|选\s*择\s*文\s*件)"
         self.wait_for(dialog, (460, 35, 800, 102), 25)
-        library = self.wait_for(r"^Downloads$|^下\s*载$", (74, 92, 218, 478), 20)
-        self.press(*library)
-        entry = self.wait_for(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (225, 130, 643, 679), 25)
+        library = self.find(r"Downloads|下\s*载", (103, 203, 218, 232))
+        self.press(*(library or (145, 216)))
+        entry = self.wait_for(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (245, 108, 643, 679), 25)
         self.press(*entry)
+        self.snapshot("file-chooser-" + Path(filename).stem.lower())
         # The GTK location field can retain focus after Enter in this image.
         # Activate the actual Open button after selecting the visible file.
         confirm = self.find(r"Open|打\s*开", (1174, 38, 1274, 79))

@@ -222,11 +222,19 @@ def card_submit(screen, top, bottom, pattern):
 
 def open_card_popover(screen, point, choice, rect):
     screen.press(*point)
+    screen.move(902, 245)
     time.sleep(0.5)
-    if not screen.find(choice, rect):
-        # These accessible icon buttons also accept Space after they get focus.
-        screen.key("space")
-        time.sleep(0.5)
+    x, y = point
+    screen.snapshot(f"wekan-pointer-away-{x}-{y}")
+    if screen.find(choice, rect):
+        return
+    ring = (x - 17, y - 16, x + 18, y + 16)
+    for _ in range(42):
+        if screen.has_keyboard_focus(ring):
+            screen.snapshot(f"wekan-keyboard-focus-{x}-{y}")
+            screen.key("Return")
+            return
+        screen.key("Tab")
 
 
 def check_details(screen, card, suffix, authoring):

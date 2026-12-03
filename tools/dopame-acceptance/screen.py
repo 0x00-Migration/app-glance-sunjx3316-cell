@@ -75,6 +75,9 @@ class Screen:
     def press(self, x, y):
         self._input("move", x, y, "pause", 0.25, "mousedown", 1, "pause", 0.12, "mouseup", 1)
 
+    def move(self, x, y):
+        self._input("move", x, y)
+
     def right_click(self, x, y):
         self.click(x, y, button=3)
 
@@ -223,6 +226,14 @@ class Screen:
         with Image.open(self.last_screen) as frame:
             colors = Counter(frame.convert("RGB").crop(rect).getdata())
         return colors.most_common(1)[0][0]
+
+    def has_keyboard_focus(self, rect):
+        from PIL import Image
+
+        self._capture(self.last_screen)
+        with Image.open(self.last_screen) as frame:
+            active = Counter(frame.convert("RGB").crop(rect).getdata())[(0, 95, 204)]
+        return active >= 8
 
     def filled_button(self, rect, fill, min_width=63):
         from PIL import Image

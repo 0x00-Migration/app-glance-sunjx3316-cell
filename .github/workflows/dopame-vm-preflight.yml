@@ -113,7 +113,8 @@ jobs:
           acdev vm push "$package" /tmp/glance-vm-package.tar.gz
           acdev vm run -- 'set -e
           target=/home/tester/.local/share/acde/packages/glance
-          install -d -o tester -g tester "$target"
+          runuser -u tester -- mkdir -p "$target"
+          runuser -u tester -- test -w /home/tester/.local/share/acde
           runuser -u tester -- tar -xzf /tmp/glance-vm-package.tar.gz -C "$target"
           test -s "$target/package.json"'
       - name: Log in through the guest's normal graphical greeter
@@ -168,7 +169,7 @@ jobs:
             tail -100' > "$VM_EVIDENCE/guest-backend.log" 2>&1 || true
           timeout 35 acdev vm run -- 'printf "Runtimes: "; command -v bun node || true
             printf "Application files:\n"
-            ls -ld /home/tester/.local/share/acde/packages/glance/{backend,web,package.json}
+            ls -ld /home/tester/.local /home/tester/.local/share /home/tester/.local/share/acde /home/tester/.local/share/acde/packages/glance
             printf "Guest processes:\n"
             ps -eo pid,user,comm --no-headers | grep -E "tester|acdes|workerd" | tail -50' \
             > "$VM_EVIDENCE/guest-app-state.log" 2>&1 || true

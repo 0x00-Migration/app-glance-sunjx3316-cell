@@ -13,6 +13,7 @@ PASSWORD = "DopameQA-202612!"
 PRIMARY = "dopamecheck"
 SECONDARY = "dopameother"
 BOARD = "Offline Review"
+SECOND_BOARD = "Second Board"
 THEME_SAMPLE = (900, 67, 990, 95)
 PRIMARY_BUTTON = (33, 102, 148)
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
@@ -153,7 +154,6 @@ def add_list(screen, name, previous=None):
     if screen.filled_button(actions, PRIMARY_BUTTON) is None:
         raise AssertionError("The original list form did not appear after the toolbar click")
     screen.fill(name)
-    candidate = screen.wait_for(text(name), area, 10)
     confirm = screen.filled_button(actions, PRIMARY_BUTTON)
     if confirm is None:
         raise AssertionError("The original list form did not display its Save button")
@@ -161,14 +161,15 @@ def add_list(screen, name, previous=None):
     time.sleep(1.3)
     if screen.filled_button(actions, PRIMARY_BUTTON):
         # Use the existing keyboard order if list panning takes the click.
-        screen.press(*candidate)
+        screen.press(confirm[0], 224)
         for _ in range(2 if previous is None else 3):
             screen.key("Tab")
         screen.key("space")
         time.sleep(1)
     if screen.filled_button(actions, PRIMARY_BUTTON):
         raise AssertionError(f"The original form did not submit list {name}")
-    screen.wait_for(text(name), (max(0, candidate[0] - 140), 190, 1280, 280), 45)
+    screen.snapshot("wekan-list-submitted-" + label)
+    screen.wait_for(text(name), (max(0, confirm[0] - 70), area[1], min(1280, confirm[0] + 288), area[3]), 45)
     screen.snapshot("wekan-list-created-" + label)
 
 
@@ -188,22 +189,26 @@ def add_card(screen, column, title):
     screen.key("Escape")
 
 
-def board_window(screen):
+def board_window(screen, board):
     before = screen.app_windows("WeKan")
     action = screen.find(r"^New Window$|^新\s*窗\s*口$", (848, 78, 1170, 112))
     screen.press(*(action or (985, 96)))
-    screen.wait_for(board_title(BOARD), BOARD_TITLE, timeout=180)
-    after = screen.app_windows("WeKan")
-    if len(after) <= len(before):
+    deadline = time.monotonic() + 40
+    while time.monotonic() < deadline:
+        if screen.app_windows("WeKan") - before:
+            break
+        time.sleep(1)
+    else:
         raise AssertionError("The shell did not report a second WeKan window.")
+    screen.wait_for(board_title(board), BOARD_TITLE, timeout=120)
     screen.snapshot("wekan-second-native-window")
 
 
-def next_window(screen):
+def next_window(screen, board):
     # The desktop task switcher's key chord changes the real native window.
     screen.key("alt-tab")
     time.sleep(2)
-    screen.wait_for(board_title(BOARD), BOARD_TITLE, 45)
+    screen.wait_for(board_title(board), BOARD_TITLE, 45)
 
 
 def check_details(screen, card, suffix, authoring):
@@ -265,23 +270,23 @@ def test_filter(screen, suffix):
     screen.key("Escape")
 
 
-def round_board(screen, suffix, previous=None):
+def round_board(screen, board, suffix):
     todo, done = f"Inbox {suffix}", f"Done {suffix}"
     review, control = f"Review {suffix}", f"Control {suffix}"
-    add_list(screen, todo, previous)
+    add_list(screen, todo)
     add_list(screen, done, todo)
     add_card(screen, done, control)
-    board_window(screen)
-    next_window(screen)
+    board_window(screen, board)
+    next_window(screen, board)
     add_card(screen, todo, review)
-    next_window(screen)
+    next_window(screen, board)
     screen.wait_for(text(review), column_region(screen, todo), 45)
     screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
-    next_window(screen)
+    next_window(screen, board)
     start = screen.wait_for(text(review), column_region(screen, todo))
     x, y = screen.wait_for(text(control), column_region(screen, done))
     screen.drag(start, (x, y + 32))
-    next_window(screen)
+    next_window(screen, board)
     screen.wait_for(text(review), column_region(screen, done), 45)
     if screen.find(text(review), column_region(screen, todo)):
         raise AssertionError("The second window still shows the moved card in the source column.")
@@ -290,37 +295,46 @@ def round_board(screen, suffix, previous=None):
     test_filter(screen, suffix)
 
 
-def reopen(screen, suffixes, expected_theme):
+def set_board_color(screen):
+    prior = screen.dominant_color(THEME_SAMPLE)
+    screen.press(1246, 135)
+    screen.click_text(r"Board Settings|Board Menu|看\s*板\s*设\s*置", APP)
+    screen.click_text(r"Change Color|Change Colour|更\s*改\s*颜\s*色", APP)
+    swatch = screen.find(r"wisteria", APP) or screen.filled_button((150, 151, 1275, 676), (142, 68, 173), min_width=19)
+    if swatch is None:
+        raise AssertionError("WeKan did not show the selected named purple swatch")
+    screen.press(*swatch)
+    time.sleep(1)
+    expected = screen.dominant_color(THEME_SAMPLE)
+    if expected == prior:
+        raise AssertionError("The WeKan board colour did not change when the menu action ran.")
+    screen.snapshot("wekan-theme-before-close")
+    return expected
+
+
+def reopen(screen, boards):
     screen.close_app("WeKan")
     screen.open_app("WeKan")
-    screen.wait_for(text(BOARD) + "|" + LOGIN_NAME, APP, 240)
+    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
     if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
-    screen.wait_for(text(BOARD), APP, 240)
-    enter_board(screen)
-    if screen.dominant_color(THEME_SAMPLE) != expected_theme:
-        raise AssertionError("The saved WeKan board colour changed after closing all windows.")
-    for suffix in suffixes:
+    for index, (board, suffix, expected_theme) in enumerate(boards):
+        if index or (screen.find(board_title(SECOND_BOARD), BOARD_TITLE) and board == BOARD):
+            go_to_boards(screen)
+        enter_board(screen, board)
+        if screen.dominant_color(THEME_SAMPLE) != expected_theme:
+            raise AssertionError(f"The saved WeKan colour changed after closing all windows for {board}.")
         screen.wait_for(text("Review " + suffix), column_region(screen, "Done " + suffix), 45)
         check_details(screen, "Review " + suffix, suffix, authoring=False)
-    screen.snapshot(f"wekan-after-reopen-{len(suffixes)}")
+        screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
 
 
 def run(screen):
     register(screen, PRIMARY)
     create_board(screen, BOARD)
-    round_board(screen, "First")
-    # The board colour is a user setting, so it is selected by the original
-    # board menu and verified again after both cold reopens.
-    prior_theme = screen.dominant_color(THEME_SAMPLE)
-    screen.click_text(r"Board Settings|Board Menu|看板设置", TOOLBAR)
-    screen.click_text(r"Change Color|Change Colour|更改颜色|颜色", APP)
-    screen.click_text(r"Orange|橙色", APP)
-    expected_theme = screen.dominant_color(THEME_SAMPLE)
-    if expected_theme == prior_theme:
-        raise AssertionError("The WeKan board colour did not change when the menu action ran.")
-    screen.snapshot("wekan-theme-before-close")
-    reopen(screen, ["First"], expected_theme)
+    round_board(screen, BOARD, "First")
+    first = (BOARD, "First", set_board_color(screen))
+    reopen(screen, [first])
     go_to_boards(screen)
     logout(screen, PRIMARY)
     login(screen, PRIMARY)
@@ -331,8 +345,7 @@ def run(screen):
     register(screen, SECONDARY)
     logout(screen, SECONDARY)
     login(screen, PRIMARY)
-    create_board(screen, "Second Board")
-    go_to_boards(screen)
-    enter_board(screen)
-    round_board(screen, "Second", "Done First")
-    reopen(screen, ["First", "Second"], expected_theme)
+    create_board(screen, SECOND_BOARD)
+    round_board(screen, SECOND_BOARD, "Second")
+    second = (SECOND_BOARD, "Second", screen.dominant_color(THEME_SAMPLE))
+    reopen(screen, [second, first])

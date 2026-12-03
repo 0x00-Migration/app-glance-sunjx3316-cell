@@ -153,7 +153,7 @@ class Screen:
             stdout=subprocess.DEVNULL, check=True, timeout=25,
         )
 
-    def _ocr(self, filename, rect=None):
+    def _ocr(self, filename, rect=None, language="eng+chi_sim", page_mode="11"):
         from PIL import Image
 
         target = filename
@@ -171,14 +171,17 @@ class Screen:
                 region.save(target)
             offset = rect[:2]
         words = subprocess.check_output(
-            ["tesseract", str(target), "stdout", "--psm", "11", "-l", "eng+chi_sim", "tsv"],
+            ["tesseract", str(target), "stdout", "--psm", page_mode, "-l", language, "tsv"],
             stderr=subprocess.DEVNULL, text=True, timeout=25,
         )
         return ocr_lines(words, offset, scale)
 
     def find(self, pattern, rect=None):
         self._capture(self.last_screen)
-        return match_position(self._ocr(self.last_screen, rect), pattern)
+        position = match_position(self._ocr(self.last_screen, rect), pattern)
+        if position is None and rect is not None and pattern.isascii():
+            return match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6"), pattern)
+        return position
 
     def wait_for(self, pattern, rect=None, timeout=30):
         deadline = time.monotonic() + timeout

@@ -70,7 +70,10 @@ def bookmark(screen, title, path):
         screen.press(808, y + 31)
         screen.fill(value)
     screen.snapshot(f"glance-bookmark-form-{path}")
-    screen.press(*visible(screen, r"添\s*加\s*书\s*签\s*分\s*组", (656, 300, 1005, 688)))
+    # The only button directly under the URL field has its own dark fill.
+    action = (668, y + 76, 786, min(688, y + 126))
+    button = screen.filled_button(action, (27, 26, 33), min_width=72)
+    screen.press(*(button or visible(screen, r"添\s*加\s*书\s*签\s*分\s*组", action)))
 
 
 def add_sample(screen):

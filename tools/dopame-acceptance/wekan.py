@@ -605,12 +605,12 @@ def run(screen):
     print("PASS WeKan guest round 2/2: visible core, live windows, and both boards after close/reopen", flush=True)
 
 
-def run_second_on_fresh_guest(screen):
+def run_on_fresh_guest(screen, round_number):
+    board, suffix = {1: (BOARD, "First"), 2: (SECOND_BOARD, "Second")}[round_number]
     register(screen, PRIMARY)
     logout(screen, PRIMARY)
     login(screen, PRIMARY)
-    create_board(screen, SECOND_BOARD)
-    round_board(screen, SECOND_BOARD, "Second")
-    second = (SECOND_BOARD, "Second", set_board_color(screen))
-    reopen(screen, [second])
-    print("PASS WeKan guest round 2/2: visible core, live windows, and data and settings after close/reopen on an independent clean guest", flush=True)
+    create_board(screen, board)
+    round_board(screen, board, suffix)
+    reopen(screen, [(board, suffix, set_board_color(screen))])
+    print(f"PASS WeKan guest round {round_number}/2: visible core, live windows, and data and settings after close/reopen on an independent clean guest", flush=True)

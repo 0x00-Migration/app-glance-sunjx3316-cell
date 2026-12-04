@@ -19,7 +19,7 @@ jobs:
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
-      WEKAN_SECOND_PASS: ${{ contains(github.event.head_commit.message || '', '[wekan-second-pass]') }}
+      WEKAN_GUEST_ROUND: ${{ contains(github.event.head_commit.message || '', '[wekan-first-pass]') && '1' || contains(github.event.head_commit.message || '', '[wekan-second-pass]') && '2' || '' }}
       DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
       DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
     steps:
@@ -288,8 +288,8 @@ jobs:
         run: |
           test -f "$VM_EVIDENCE/startup-passed"
           app_args=("$TEST_APP")
-          if [[ "$TEST_APP" == wekan && "$WEKAN_SECOND_PASS" == true ]]; then
-            app_args+=(--wekan-second-pass)
+          if [[ "$TEST_APP" == wekan && -n "$WEKAN_GUEST_ROUND" ]]; then
+            app_args+=("$WEKAN_GUEST_ROUND")
           fi
           if ! /usr/bin/python3 tools/dopame-acceptance/run.py "${app_args[@]}"; then
             if [[ -f "$VM_EVIDENCE/functional-check-failed.txt" ]]; then

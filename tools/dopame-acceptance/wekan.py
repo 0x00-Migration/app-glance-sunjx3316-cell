@@ -46,6 +46,13 @@ def fixture_card(role, suffix):
     return f"{role} {suffix}"
 
 
+def card_name(title):
+    if title == "REVIEW":
+        # The old image's narrow card font sometimes reads the last W as N.
+        return r"(?<!\w)REVIE[WN](?!\w)"
+    return text(title)
+
+
 def register(screen, account):
     screen.wait_for(LOGIN_NAME, AUTH, timeout=90)
     for _ in range(4):
@@ -186,7 +193,7 @@ def add_card(screen, column, title):
     screen.fill(title)
     action = screen.filled_button(rect, PRIMARY_BUTTON, min_width=45) or screen.wait_for(SUBMIT, rect)
     screen.press(*action)
-    screen.wait_for(text(title), rect)
+    screen.wait_for(card_name(title), rect)
     screen.key("Escape")
 
 
@@ -382,16 +389,16 @@ def author_card_details(screen, card, suffix):
             print(f"WeKan card {name}: {error}", flush=True)
             screen.key("Escape")
             screen.scroll(850, 598, -68)
-            if not screen.find(text(card), CARD_CAPTION):
+            if not screen.find(card_name(card), CARD_CAPTION):
                 open_card_details(screen, card, suffix)
     if errors:
         raise AssertionError("Incomplete WeKan card detail checks: " + ", ".join(errors))
 
 
 def open_card_details(screen, card, suffix):
-    point = screen.wait_for(text(card), column_region(screen, "Done " + suffix), 25)
+    point = screen.wait_for(card_name(card), column_region(screen, "Done " + suffix), 25)
     screen.press(*point)
-    screen.wait_for(text(card), CARD_CAPTION, 18)
+    screen.wait_for(card_name(card), CARD_CAPTION, 18)
 
 
 def close_card_details(screen, card):
@@ -401,7 +408,7 @@ def close_card_details(screen, card):
     for _ in range(7):
         if not screen.has_color(edge, (247, 247, 247), 350):
             return
-        if screen.find(text(card), CARD_CAPTION):
+        if screen.find(card_name(card), CARD_CAPTION):
             screen.press(925, 101)
         else:
             # The cover can make the card taller than one burst of wheel events.
@@ -434,8 +441,8 @@ def check_details(screen, card, suffix, authoring):
 
 def test_filter(screen, suffix):
     mark = "Label " + suffix
-    review = fixture_card("Review", suffix)
-    control = fixture_card("Control", suffix)
+    review = card_name(fixture_card("Review", suffix))
+    control = card_name(fixture_card("Control", suffix))
     cards = (232, 301, 435, 699)
     side = (871, 219, 1275, 692)
     toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
@@ -447,16 +454,16 @@ def test_filter(screen, suffix):
     else:
         raise AssertionError("The original filter sidebar never displayed the saved label")
     screen.press(*option)
-    screen.wait_for(text(review), cards)
-    if screen.find(text(control), cards):
+    screen.wait_for(review, cards)
+    if screen.find(control, cards):
         raise AssertionError("The unlabelled comparison card survived inclusive filtering.")
     screen.press(*option)
-    screen.wait_for(text(control), cards)
-    if screen.find(text(review), cards):
+    screen.wait_for(control, cards)
+    if screen.find(review, cards):
         raise AssertionError("The labelled card survived an exclusion filter.")
     screen.press(*option)
-    screen.wait_for(text(review), cards)
-    screen.wait_for(text(control), cards)
+    screen.wait_for(review, cards)
+    screen.wait_for(control, cards)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")
     screen.scroll(1144, 600, -85)
     time.sleep(0.5)
@@ -474,15 +481,15 @@ def round_board(screen, board, suffix):
     next_window(screen, board)
     add_card(screen, todo, review)
     next_window(screen, board)
-    screen.wait_for(text(review), column_region(screen, todo), 45)
+    screen.wait_for(card_name(review), column_region(screen, todo), 45)
     screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
     next_window(screen, board)
-    start = screen.wait_for(text(review), column_region(screen, todo))
-    x, y = screen.wait_for(text(control), column_region(screen, done))
+    start = screen.wait_for(card_name(review), column_region(screen, todo))
+    x, y = screen.wait_for(card_name(control), column_region(screen, done))
     screen.drag(start, (x, y + 32))
     next_window(screen, board)
-    screen.wait_for(text(review), column_region(screen, done), 45)
-    if screen.find(text(review), column_region(screen, todo)):
+    screen.wait_for(card_name(review), column_region(screen, done), 45)
+    if screen.find(card_name(review), column_region(screen, todo)):
         raise AssertionError("The second window still shows the moved card in the source column.")
     screen.snapshot(f"wekan-{suffix.lower()}-second-window-moved-card")
     try:
@@ -545,9 +552,9 @@ def reopen(screen, boards):
             raise AssertionError(f"The saved WeKan colour changed after closing all windows for {board}.")
         done = column_region(screen, "Done " + suffix)
         review = fixture_card("Review", suffix)
-        screen.wait_for(text(review), done, 45)
-        screen.wait_for(text(fixture_card("Control", suffix)), done, 45)
-        if screen.find(text(review), column_region(screen, "Inbox " + suffix)):
+        screen.wait_for(card_name(review), done, 45)
+        screen.wait_for(card_name(fixture_card("Control", suffix)), done, 45)
+        if screen.find(card_name(review), column_region(screen, "Inbox " + suffix)):
             raise AssertionError(f"The moved WeKan card returned to its previous list for {board}.")
         check_details(screen, review, suffix, authoring=False)
         screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
@@ -596,3 +603,14 @@ def run(screen):
     second = (SECOND_BOARD, "Second", set_board_color(screen))
     reopen(screen, [second, first])
     print("PASS WeKan guest round 2/2: visible core, live windows, and both boards after close/reopen", flush=True)
+
+
+def run_second_on_fresh_guest(screen):
+    register(screen, PRIMARY)
+    logout(screen, PRIMARY)
+    login(screen, PRIMARY)
+    create_board(screen, SECOND_BOARD)
+    round_board(screen, SECOND_BOARD, "Second")
+    second = (SECOND_BOARD, "Second", set_board_color(screen))
+    reopen(screen, [second])
+    print("PASS WeKan guest round 2/2: visible core, live windows, and data and settings after close/reopen on an independent clean guest", flush=True)

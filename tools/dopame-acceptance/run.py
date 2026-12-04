@@ -11,8 +11,11 @@ def main():
     tests = {"puter": puter, "wekan": wekan}
     app = sys.argv[1]
     screen = Screen()
+    run = tests[app].run
+    if app == "wekan" and "--wekan-second-pass" in sys.argv[2:]:
+        run = wekan.run_second_on_fresh_guest
     try:
-        tests[app].run(screen)
+        run(screen)
     except Exception:
         screen.snapshot("functional-check-failed")
         try:

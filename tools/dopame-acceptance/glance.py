@@ -64,11 +64,16 @@ def bookmark(screen, title, path):
     for label, value in (
         (r"分\s*组\s*名\s*称", GROUP),
         (r"书\s*签\s*名\s*称", title),
-        (r"书\s*签\s*网\s*址", f"https://example.org/{path}"),
     ):
         _, y = find_by_scrolling(screen, label, BOOKMARK_FORM, field=True)
         screen.press(808, y + 31)
         screen.fill(value)
+    _, y = find_by_scrolling(screen, r"书\s*签\s*网\s*址", BOOKMARK_FORM, field=True)
+    screen.press(808, y + 31)
+    # The November guest types a bare VNC colon as an unshifted semicolon.
+    screen.fill("https")
+    screen.key("shift-;")
+    screen.type(f"//example.org/{path}")
     screen.snapshot(f"glance-bookmark-form-{path}")
     # The only button directly under the URL field has its own dark fill.
     action = (668, y + 76, 786, min(688, y + 126))

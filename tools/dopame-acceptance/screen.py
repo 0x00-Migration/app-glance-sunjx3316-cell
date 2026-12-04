@@ -167,8 +167,8 @@ class Screen:
             stdout=subprocess.DEVNULL, check=True, timeout=25,
         )
 
-    def _ocr(self, filename, rect=None, language="eng+chi_sim", page_mode="11"):
-        from PIL import Image
+    def _ocr(self, filename, rect=None, language="eng+chi_sim", page_mode="11", invert=False):
+        from PIL import Image, ImageOps
 
         target = filename
         offset = (0, 0)
@@ -177,7 +177,9 @@ class Screen:
             target = self.evidence / "ocr-region.png"
             with Image.open(filename) as frame:
                 region = frame.crop(rect)
-                if region.width <= 390 or region.height <= 100:
+                if invert:
+                    region = ImageOps.invert(region.convert("L"))
+                if invert or region.width <= 390 or region.height <= 100:
                     scale = 2
                     region = region.resize(
                         (region.width * scale, region.height * scale), Image.Resampling.BICUBIC,
@@ -190,11 +192,11 @@ class Screen:
         )
         return ocr_lines(words, offset, scale)
 
-    def find(self, pattern, rect=None):
+    def find(self, pattern, rect=None, *, invert=False):
         self._capture(self.last_screen)
-        position = match_position(self._ocr(self.last_screen, rect), pattern)
+        position = match_position(self._ocr(self.last_screen, rect, invert=invert), pattern)
         if position is None and rect is not None and pattern.isascii():
-            position = match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6"), pattern)
+            position = match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6", invert=invert), pattern)
             if position is None:
                 left, top, right, bottom = rect
                 lines = ([word for word in row
@@ -203,10 +205,10 @@ class Screen:
                 position = match_position(lines, pattern)
         return position
 
-    def wait_for(self, pattern, rect=None, timeout=30):
+    def wait_for(self, pattern, rect=None, timeout=30, *, invert=False):
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
-            point = self.find(pattern, rect)
+            point = self.find(pattern, rect, invert=invert)
             if point is not None:
                 return point
             time.sleep(1)

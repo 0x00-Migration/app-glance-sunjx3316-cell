@@ -2,7 +2,7 @@ name: Dopame OS November 22 acceptance
 
 on:
   push:
-    branches: [codex/dopame-1122-acceptance]
+    branches: [codex/dopame-1122-acceptance, codex/glance-1122-acceptance]
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-only]') && '["wekan"]' || '["puter", "wekan"]') }}
+        app: ${{ fromJSON(github.ref_name == 'codex/glance-1122-acceptance' && '["glance"]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '["wekan"]' || '["puter", "wekan"]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -114,12 +114,20 @@ jobs:
           ref: 2b1526cdbfe40e295fa6336954614100f31036fc
           path: candidate
           persist-credentials: false
+      - name: Check out the Glance submission
+        if: matrix.app == 'glance'
+        id: glance-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: e8cf3f836fd46caa4e23c8caf0fb3bedfe0b5568
+          path: candidate
+          persist-credentials: false
       - name: Restore the reviewed package built with acdev 1.2.3
         uses: actions/cache/restore@v4
         id: reviewed-package
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
-          key: dopame-1122-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || github.sha }}
+          key: dopame-1122-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || github.sha }}
       - name: Build the reviewed application package
         if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
@@ -143,6 +151,7 @@ jobs:
               node tools/stage.mjs
               ;;
             wekan) node scripts/prepare.mjs ;;
+            glance) node tools/stage-linux.mjs ;;
           esac
           acdev check --platform linux
           acdev build
@@ -245,6 +254,7 @@ jobs:
             probe) app_title='November Probe' ;;
             puter) app_title=Puter ;;
             wekan) app_title=WeKan ;;
+            glance) app_title=Glance ;;
           esac
           vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
           timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type "$app_title" pause 2 key enter
@@ -262,6 +272,9 @@ jobs:
                 ;;
               wekan)
                 grep -Eiq 'Username or email|Sign [Ii]n|Register|用户名或邮箱|登录|注册' "$VM_EVIDENCE/app.txt" || continue
+                ;;
+              glance)
+                grep -Fqi 'Glance' "$VM_EVIDENCE/app.txt" || continue
                 ;;
             esac
             cat "$VM_EVIDENCE/app.txt"

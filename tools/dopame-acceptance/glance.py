@@ -1,0 +1,139 @@
+"""Exercise the installed Glance app twice through the Dopame desktop."""
+
+import time
+
+
+NAVIGATION = (270, 105, 533, 153)
+EDITOR_TOP = (264, 106, 1010, 292)
+DASHBOARD = (264, 155, 1014, 661)
+RSS_FORM = (291, 300, 640, 665)
+BOOKMARK_FORM = (655, 303, 1000, 664)
+SAVE_REGION = (870, 203, 1007, 287)
+SAMPLE_TITLE = r"内\s*置\s*RSS\s*示\s*例"
+SAMPLE_ITEM = r"本\s*[机機]\s*RSS\s*验\s*[收枚]\s*示\s*例"
+HOME_MARK = r"Glance\s*官\s*方\s*项\s*目"
+GROUP = "Travel Notes"
+FIRST = "Map Atlas"
+SECOND = "City Guide"
+
+
+def visible(screen, pattern, rect, timeout=27):
+    return screen.wait_for(pattern, rect, timeout, invert=True)
+
+
+def nav(screen, pattern, coordinate):
+    found = screen.find(pattern, NAVIGATION, invert=True)
+    screen.press(*(found or coordinate))
+
+
+def home(screen, titles=()):
+    nav(screen, r"首\s*页", (351, 124))
+    visible(screen, HOME_MARK, DASHBOARD, 55)
+    for title in titles:
+        visible(screen, title, DASHBOARD)
+
+
+def feed(screen):
+    nav(screen, r"订\s*阅", (406, 124))
+    visible(screen, SAMPLE_ITEM, DASHBOARD, 45)
+
+
+def open_editor(screen):
+    nav(screen, r"编\s*辑\s*面\s*板", (475, 124))
+    visible(screen, r"面\s*板\s*设\s*置", EDITOR_TOP, 55)
+    visible(screen, r"设\s*置\s*已\s*载\s*入", EDITOR_TOP, 40)
+
+
+def editor_top(screen):
+    screen.scroll(927, 577, -39)
+    visible(screen, r"返\s*回\s*面\s*板", EDITOR_TOP)
+
+
+def find_by_scrolling(screen, pattern, rect, *, field=False):
+    for _ in range(9):
+        point = screen.find(pattern, rect, invert=True)
+        if point is not None and (not field or point[1] <= 630):
+            return point
+        screen.scroll(928, 577, 3)
+        time.sleep(0.2)
+    screen.snapshot("glance-control-missing")
+    raise AssertionError(f"The Glance editor did not show {pattern!r}")
+
+
+def bookmark(screen, title, path):
+    for label, value in (
+        (r"分\s*组\s*名\s*称", GROUP),
+        (r"书\s*签\s*名\s*称", title),
+        (r"书\s*签\s*网\s*址", f"https://example.org/{path}"),
+    ):
+        _, y = find_by_scrolling(screen, label, BOOKMARK_FORM, field=True)
+        screen.press(808, y + 31)
+        screen.fill(value)
+    button = find_by_scrolling(screen, r"添\s*加\s*书\s*签\s*分\s*组", BOOKMARK_FORM)
+    screen.press(*button)
+    editor_top(screen)
+    visible(screen, title, BOOKMARK_FORM)
+
+
+def add_sample(screen):
+    click = find_by_scrolling(screen, r"使\s*用\s*内\s*置\s*示\s*例", RSS_FORM)
+    screen.press(*click)
+    editor_top(screen)
+    # The title in the subscription list is distinct from the example button.
+    visible(screen, SAMPLE_TITLE, RSS_FORM)
+
+
+def save(screen, round_number):
+    editor_top(screen)
+    button = screen.filled_button(SAVE_REGION, (235, 212, 158), min_width=42)
+    if button is None:
+        button = visible(screen, r"保\s*存\s*面\s*板", EDITOR_TOP)
+    screen.press(*button)
+    visible(screen, r"已\s*保\s*存", EDITOR_TOP, 25)
+    screen.snapshot(f"glance-round-{round_number}-saved-editor")
+    screen.press(*visible(screen, r"返\s*回\s*面\s*板", EDITOR_TOP))
+    visible(screen, HOME_MARK, DASHBOARD, 45)
+
+
+def readback(screen, round_number, titles):
+    screen.close_app("Glance")
+    if screen.app_windows("Glance"):
+        raise AssertionError("The original Glance window remained open")
+    screen.snapshot(f"glance-round-{round_number}-fully-closed")
+    screen.open_app("Glance")
+    visible(screen, HOME_MARK, DASHBOARD, 95)
+    for title in titles:
+        visible(screen, title, DASHBOARD)
+    screen.snapshot(f"glance-round-{round_number}-bookmarks-after-reopen")
+    feed(screen)
+    screen.snapshot(f"glance-round-{round_number}-rss-after-reopen")
+    home(screen, titles)
+    open_editor(screen)
+    visible(screen, GROUP, BOOKMARK_FORM)
+    visible(screen, SAMPLE_TITLE, RSS_FORM)
+    screen.snapshot(f"glance-round-{round_number}-settings-after-reopen")
+
+
+def run(screen):
+    visible(screen, HOME_MARK, DASHBOARD, 85)
+    screen.snapshot("glance-initial-home")
+    open_editor(screen)
+    if screen.find(SAMPLE_TITLE, RSS_FORM, invert=True):
+        raise AssertionError("A fresh Glance profile already contained the test subscription")
+    add_sample(screen)
+    bookmark(screen, FIRST, "atlas")
+    save(screen, 1)
+    home(screen, (FIRST,))
+    feed(screen)
+    readback(screen, 1, (FIRST,))
+    print("PASS Glance guest round 1/2: saved the built-in RSS and bookmark, and recovered both after fully closing", flush=True)
+
+    screen.press(*visible(screen, r"删\s*除", RSS_FORM))
+    visible(screen, r"还\s*没\s*有\s*RSS\s*订\s*阅", RSS_FORM)
+    add_sample(screen)
+    bookmark(screen, SECOND, "city")
+    save(screen, 2)
+    home(screen, (FIRST, SECOND))
+    feed(screen)
+    readback(screen, 2, (FIRST, SECOND))
+    print("PASS Glance guest round 2/2: replaced the RSS, added a second bookmark in the original group, and recovered all data after fully closing", flush=True)

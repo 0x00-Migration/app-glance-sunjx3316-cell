@@ -2,13 +2,14 @@
 
 import sys
 
+import glance
 import puter
 import wekan
 from screen import Screen
 
 
 def main():
-    tests = {"puter": puter, "wekan": wekan}
+    tests = {"glance": glance, "puter": puter, "wekan": wekan}
     app = sys.argv[1]
     screen = Screen()
     try:
@@ -19,7 +20,8 @@ def main():
     except Exception:
         screen.snapshot("functional-check-failed")
         try:
-            tests[app].verify_first_round_readback(screen)
+            if readback := getattr(tests[app], "verify_first_round_readback", None):
+                readback(screen)
         except Exception as readback_error:
             print(f"Independent restart stopped: {readback_error}", flush=True)
         raise

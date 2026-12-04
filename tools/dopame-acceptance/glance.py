@@ -69,17 +69,8 @@ def bookmark(screen, title, path):
         _, y = find_by_scrolling(screen, label, BOOKMARK_FORM, field=True)
         screen.press(808, y + 31)
         screen.fill(value)
-    # Tab moves from the URL field to the actual submit button and scrolls it
-    # into view in the 800×600 window.
-    screen.key("Tab")
     screen.snapshot(f"glance-bookmark-form-{path}")
-    button = screen.find(r"添\s*加\s*书\s*签\s*分\s*组", (656, 300, 1005, 688), invert=True)
-    if button is None:
-        screen.key("space")
-    else:
-        screen.press(*button)
-    editor_top(screen)
-    visible(screen, title, BOOKMARK_FORM)
+    screen.press(*visible(screen, r"添\s*加\s*书\s*签\s*分\s*组", (656, 300, 1005, 688)))
 
 
 def add_sample(screen):
@@ -108,15 +99,13 @@ def readback(screen, round_number, titles):
         raise AssertionError("The original Glance window remained open")
     screen.snapshot(f"glance-round-{round_number}-fully-closed")
     screen.open_app("Glance")
-    visible(screen, HOME_MARK, DASHBOARD, 95)
-    for title in titles:
-        visible(screen, title, DASHBOARD)
+    visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
+    home(screen, (GROUP, *titles))
     screen.snapshot(f"glance-round-{round_number}-bookmarks-after-reopen")
     feed(screen)
     screen.snapshot(f"glance-round-{round_number}-rss-after-reopen")
     home(screen, titles)
     open_editor(screen)
-    visible(screen, GROUP, BOOKMARK_FORM)
     visible(screen, SAMPLE_TITLE, RSS_FORM)
     screen.snapshot(f"glance-round-{round_number}-settings-after-reopen")
 

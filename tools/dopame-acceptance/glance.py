@@ -69,10 +69,15 @@ def bookmark(screen, title, path):
         _, y = find_by_scrolling(screen, label, BOOKMARK_FORM, field=True)
         screen.press(808, y + 31)
         screen.fill(value)
-    # The focused URL field submits the same native form when Enter is pressed.
-    # This keeps submission usable when the bottom action is below the fold.
+    # Tab moves from the URL field to the actual submit button and scrolls it
+    # into view in the 800×600 window.
+    screen.key("Tab")
     screen.snapshot(f"glance-bookmark-form-{path}")
-    screen.key("Return")
+    button = screen.find(r"添\s*加\s*书\s*签\s*分\s*组", (656, 300, 1005, 688), invert=True)
+    if button is None:
+        screen.key("space")
+    else:
+        screen.press(*button)
     editor_top(screen)
     visible(screen, title, BOOKMARK_FORM)
 

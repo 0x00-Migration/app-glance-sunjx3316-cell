@@ -115,6 +115,8 @@ section {
 }
 
 form { margin-top: 1.15rem; }
+#bookmark-form { margin-top: 0; }
+#bookmark-groups:not(:empty), #bookmarks-empty { margin-top: 1.15rem; }
 fieldset { margin: 0; padding: 0; min-width: 0; border: 0; }
 
 label { display: block; margin: .7rem 0 .28rem; }
@@ -157,6 +159,11 @@ button.primary {
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+@media (max-height: 42rem) {
+  body { padding-top: 1.45rem; }
+  main { margin-top: 1rem; }
 }
 
 @media (max-width: 48rem) {

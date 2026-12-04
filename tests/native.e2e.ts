@@ -27,6 +27,7 @@ test('runs both native dashboard rounds at the default Dopame window size', { si
   }
 
   async function addBookmark(name: string, url: string) {
+    await expect(button('添加书签组')).toBeInViewport()
     await app.getByLabel('分组名称', { exact: true }).fill(group)
     await app.getByLabel('书签名称', { exact: true }).fill(name)
     await app.getByLabel('书签网址', { exact: true }).fill(url)

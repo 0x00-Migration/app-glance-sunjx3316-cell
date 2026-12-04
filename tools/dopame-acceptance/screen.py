@@ -194,7 +194,13 @@ class Screen:
         self._capture(self.last_screen)
         position = match_position(self._ocr(self.last_screen, rect), pattern)
         if position is None and rect is not None and pattern.isascii():
-            return match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6"), pattern)
+            position = match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6"), pattern)
+            if position is None:
+                left, top, right, bottom = rect
+                lines = ([word for word in row
+                          if left <= word.x + word.width / 2 < right and top <= word.y + word.height / 2 < bottom]
+                         for row in self._ocr(self.last_screen))
+                position = match_position(lines, pattern)
         return position
 
     def wait_for(self, pattern, rect=None, timeout=30):

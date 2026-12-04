@@ -40,9 +40,9 @@ def board_title(value):
 
 
 def fixture_card(role, suffix):
-    # Short all-caps titles avoid confusing small glyphs on the second board.
+    # The second board has one distinct card for each role.
     if suffix == "Second":
-        return f"{role.upper()} TWO"
+        return role.upper()
     return f"{role} {suffix}"
 
 

@@ -48,8 +48,8 @@ def fixture_card(role, suffix):
 
 def card_name(title):
     if title == "REVIEW":
-        # The old image's narrow card font sometimes reads the last W as N.
-        return r"(?<!\w)REVIE[WN](?!\w)"
+        # The old image's narrow card font can read the last W as N or K.
+        return r"(?<!\w)REVIE[WNK](?!\w)"
     return text(title)
 
 

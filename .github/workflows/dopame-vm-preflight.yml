@@ -16,10 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         app: ${{ fromJSON(contains(github.event.head_commit.message || '', '[puter-only]') && '["puter"]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '["wekan"]' || '["puter", "wekan"]') }}
+        round: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-stream]') && '["1", "2"]' || '[""]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
-      WEKAN_GUEST_ROUND: ${{ contains(github.event.head_commit.message || '', '[wekan-first-pass]') && '1' || contains(github.event.head_commit.message || '', '[wekan-second-pass]') && '2' || '' }}
+      WEKAN_GUEST_ROUND: ${{ matrix.round || (contains(github.event.head_commit.message || '', '[wekan-first-pass]') && '1') || (contains(github.event.head_commit.message || '', '[wekan-second-pass]') && '2') || '' }}
       DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
       DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
     steps:
@@ -111,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: 2b1526cdbfe40e295fa6336954614100f31036fc
+            ref: 1d6ca821450c6b9948874df5b5ef489f174c70bd
           path: candidate
           persist-credentials: false
       - name: Restore the reviewed package built with acdev 1.2.3
@@ -163,6 +164,31 @@ jobs:
           tar -xzf "$RUNNER_TEMP/application-package.tar.gz" -C "$bench" \
             ./web/puter-runtime.tgz ./web/puter-runtime.tgz.sha256
           node tools/dopame-acceptance/benchmark-puter-engine.mjs "$bench"
+      - name: Compare WeKan cold and cached installation using the packaged engine
+        if: matrix.app == 'wekan' && matrix.round == '1'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          bench=$(mktemp -d "$RUNNER_TEMP/wekan-install-benchmark.XXXXXX")
+          trap 'rm -rf -- "$bench"' EXIT
+          tar -xzf "$RUNNER_TEMP/application-package.tar.gz" -C "$bench" ./backend/workers
+          curl --fail --location --retry 3 --silent --show-error \
+            https://raw.githubusercontent.com/0x00-Migration/app-wekan-sunjx3316-cell/2b1526cdbfe40e295fa6336954614100f31036fc/workers/install.mjs \
+            --output "$bench/baseline.mjs"
+          workers="$bench/backend/workers"
+          bun_path="$workers/release/bun"
+          export PATH="$(dirname "$(command -v tar)"):$PATH"
+          mkdir -p "$bench/regression/workers" "$bench/regression/scripts"
+          cp "$bench/baseline.mjs" "$bench/regression/workers/install.mjs"
+          cp candidate/scripts/verify-install.mjs "$bench/regression/scripts/verify-install.mjs"
+          if "$bun_path" --no-install "$bench/regression/scripts/verify-install.mjs" > "$bench/baseline-test.log" 2>&1; then
+            echo 'The archive-change regression did not reproduce on the baseline.'
+            exit 1
+          fi
+          grep -F 'Missing expected rejection' "$bench/baseline-test.log"
+          "$bun_path" --no-install candidate/scripts/verify-install.mjs
+          node tools/dopame-acceptance/benchmark-wekan-install.mjs "$bench" | tee "$VM_EVIDENCE/wekan-install-benchmark.json"
       - name: Restore the never-booted base disk prepared from the verified ISO
         uses: actions/cache/restore@v4
         id: base-image
@@ -256,6 +282,13 @@ jobs:
             wekan) app_title=WeKan ;;
           esac
           vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
+          if [[ "$TEST_APP" == wekan && -n '${{ matrix.round }}' ]]; then
+            timeout 65 acdev vm run -- 'for i in $(seq 1 340); do
+              if pgrep -a -x tar | grep -F -m1 -- --no-same-owner; then exit 0; fi
+              sleep 0.15
+            done; exit 1' > "$VM_EVIDENCE/wekan-cold-extractor.log" 2>&1 &
+            trace_pid=$!
+          fi
           timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type "$app_title" pause 2 key enter
           for attempt in {1..22}; do
             sleep 8
@@ -275,6 +308,13 @@ jobs:
             esac
             cat "$VM_EVIDENCE/app.txt"
             echo "PASS: the installed $app_title reached its first usable screen."
+            if [[ -n "${trace_pid:-}" ]]; then
+              if wait "$trace_pid"; then
+                cat "$VM_EVIDENCE/wekan-cold-extractor.log"
+              else
+                echo 'The guest monitor did not observe a streaming extraction process.'
+              fi
+            fi
             touch "$VM_EVIDENCE/startup-passed"
             exit 0
           done
@@ -338,7 +378,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: november-22-${{ matrix.app }}-vm-evidence
+          name: november-22-${{ matrix.app }}${{ matrix.round && format('-round-{0}', matrix.round) || '' }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

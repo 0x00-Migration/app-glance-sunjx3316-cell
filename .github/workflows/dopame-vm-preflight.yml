@@ -112,7 +112,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-            ref: 1d6ca821450c6b9948874df5b5ef489f174c70bd
+          ref: c85ce83cbdf12750d9bae16d95c2cce61f125e23
           path: candidate
           persist-credentials: false
       - name: Restore the reviewed package built with acdev 1.2.3

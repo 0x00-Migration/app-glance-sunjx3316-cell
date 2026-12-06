@@ -54,6 +54,12 @@ def card_name(title):
 
 
 def register(screen, account):
+    # The December desktop may open the 1280px WeKan package at x=240.
+    # Use the ordinary title-bar fill button before testing centered form controls.
+    title = screen.find(r"^WeKan$", (250, 52, 1230, 93))
+    if title and title[0] > 760:
+        screen.press(title[0], title[1])
+        screen.press(298, 74)
     screen.wait_for(LOGIN_NAME, AUTH, timeout=90)
     for _ in range(4):
         link = screen.find(REGISTER_LINK, AUTH)

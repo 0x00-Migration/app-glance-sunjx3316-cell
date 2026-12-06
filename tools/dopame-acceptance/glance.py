@@ -113,14 +113,28 @@ def save(screen, round_number):
     visible(screen, HOME_MARK, DASHBOARD, 45)
 
 
+def capture_saved_state(screen, round_number, stage):
+    # This guest has a fresh QA account. Record only the Glance settings file checksum.
+    evidence = screen.guest_command("find /home/tester/.local/share/acde/apps/glance -maxdepth 4 "
+                                    "-type f -name settings.json -exec sha256sum '{}' ';' 2>&1 || true")
+    (screen.evidence / f"glance-round-{round_number}-{stage}-state.txt").write_text(evidence, encoding="utf-8")
+
+
 def readback(screen, round_number, titles):
+    capture_saved_state(screen, round_number, "before-close")
     screen.close_app("Glance")
     if screen.app_windows("Glance"):
         raise AssertionError("The original Glance window remained open")
     screen.snapshot(f"glance-round-{round_number}-fully-closed")
     screen.open_app("Glance")
     visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
-    home(screen, (GROUP, *titles))
+    capture_saved_state(screen, round_number, "after-reopen")
+    screen.snapshot(f"glance-round-{round_number}-initial-reopen")
+    if not screen.find(HOME_MARK, DASHBOARD, invert=True):
+        nav(screen, r"首\s*页", (351, 124))
+        visible(screen, HOME_MARK, DASHBOARD, 55)
+    for title in (GROUP, *titles):
+        visible(screen, title, DASHBOARD, 55)
     screen.snapshot(f"glance-round-{round_number}-bookmarks-after-reopen")
     feed(screen)
     screen.snapshot(f"glance-round-{round_number}-rss-after-reopen")

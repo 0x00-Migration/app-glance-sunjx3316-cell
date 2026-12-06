@@ -6,7 +6,8 @@ from pathlib import Path
 
 
 APP = (0, 66, 1280, 797)
-AUTH = (445, 210, 835, 791)
+AUTH = (445, 105, 835, 747)
+AUTH_HEADING = (445, 105, 835, 510)
 TOOLBAR = (0, 63, 1280, 155)
 BOARD_TITLE = (80, 79, 193, 110)
 PASSWORD = "DopameQA-202612!"
@@ -69,7 +70,7 @@ def register(screen, account):
         if link:
             screen.click(*link)
             break
-        screen.scroll(745, 615, 3)
+        screen.scroll(789, 625, 3)
         time.sleep(1)
     else:
         # The native window can clip the form under its fold. Tabbing
@@ -84,7 +85,7 @@ def register(screen, account):
         else:
             raise AssertionError("The normal WeKan registration link could not be reached.")
     screen.snapshot("wekan-register-" + account)
-    _, y = screen.wait_for(SIGN_UP, (445, 210, 835, 510))
+    _, y = screen.wait_for(SIGN_UP, AUTH_HEADING)
     # The four real form fields are visible at these offsets below the
     # heading in the installed original form, regardless of its scroll offset.
     screen.click(632, y + 87)
@@ -100,16 +101,16 @@ def register(screen, account):
         screen.type_password(PASSWORD)
     screen.key("Return")
     time.sleep(8)
-    if screen.find(SIGN_UP, (445, 210, 835, 510)):
-        screen.scroll(745, 610, 4)
+    if screen.find(SIGN_UP, AUTH_HEADING):
+        screen.scroll(789, 625, 4)
         screen.click_text(r"^(Register|Create Account|注\s*册|创\s*建\s*账\s*户)$",
-                          (480, 550, 808, 735), timeout=15)
+                          (480, y + 337, 808, min(747, y + 436)), timeout=15)
     screen.wait_for(ADD_BOARD, APP, timeout=120)
     screen.snapshot("wekan-registered-" + account)
 
 
 def login(screen, account):
-    _, y = screen.wait_for(SIGN_IN, (445, 210, 835, 510))
+    _, y = screen.wait_for(SIGN_IN, AUTH_HEADING)
     screen.click(632, y + 114)
     screen.fill(account)
     screen.click(632, y + 191)
@@ -117,7 +118,7 @@ def login(screen, account):
     screen.type_password(PASSWORD)
     button_area = (500, y + 225, 784, min(710, y + 330))
     submit = screen.filled_button(button_area, PRIMARY_BUTTON, min_width=110)
-    screen.press(*(submit or screen.wait_for(SIGN_IN, (480, 540, 805, 711))))
+    screen.press(*(submit or screen.wait_for(SIGN_IN, button_area)))
     screen.wait_for(ADD_BOARD, APP, timeout=120)
     screen.snapshot(f"wekan-signed-in-{account}")
 

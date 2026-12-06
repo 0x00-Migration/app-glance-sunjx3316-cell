@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -101,7 +101,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 8d032392ea75cd2378225a65b65494ffe1276f2f
+          ref: 10c246e5adbaba9cb8ece83f7d8f2627d8eef2f8
           path: candidate
           submodules: true
           persist-credentials: false

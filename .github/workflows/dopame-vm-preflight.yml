@@ -15,15 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - app: puter
-            pass: both
-          - app: wekan
-            pass: '1'
-          - app: wekan
-            pass: '2'
-          - app: glance
-            pass: both
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}

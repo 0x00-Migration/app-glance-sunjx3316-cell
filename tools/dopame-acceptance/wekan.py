@@ -523,11 +523,16 @@ def test_filter(screen, suffix):
     cards = (232, 301, 435, 699)
     side = (871, 180, 1275, 703)
     toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
-    screen.press(*(toggle or (778, 96)))
-    for _ in range(15):
+    screen.press(*(toggle or (749, 104)))
+    screen.wait_for(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (869, 199, 1125, 229))
+    screen.snapshot(f"wekan-{suffix.lower()}-label-filter-open")
+    # The short layout initially has a full-width search input at y=610.
+    # Keep the pointer in the panel padding so the wheel reaches its scroll container.
+    for attempt in range(12):
         if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=9):
             break
-        screen.scroll(1258, 610, 7)
+        x, y = (1217, 548) if attempt % 2 == 0 else (1273, 551)
+        screen.scroll(x, y, 3)
     else:
         raise AssertionError("The original filter sidebar never displayed the saved label")
     screen.press(*option)
@@ -542,9 +547,8 @@ def test_filter(screen, suffix):
     screen.wait_for(review, cards)
     screen.wait_for(control, cards)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")
-    screen.scroll(1144, 600, -85)
-    time.sleep(0.5)
-    screen.press(1256, 176)
+    screen.press(1256, 185)
+    print(f"PASS WeKan visible label filter includes, excludes, and clears {mark}", flush=True)
 
 
 def round_board(screen, board, suffix):

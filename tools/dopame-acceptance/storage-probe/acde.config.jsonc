@@ -4,7 +4,7 @@
   "label": "Probe",
   "icon": "computer",
   "entry": "/",
-  "multiple": true,
+  "multiple": false,
   "requests": ["board-window"],
   "framework": "none",
   "public": "web",

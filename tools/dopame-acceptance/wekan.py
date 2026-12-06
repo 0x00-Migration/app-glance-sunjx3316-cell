@@ -19,7 +19,7 @@ THEME_SAMPLE = (900, 67, 990, 95)
 PRIMARY_BUTTON = (33, 102, 148)
 FIXTURE_LABEL_COLOR = (60, 181, 0)
 CARD_PANEL = (438, 124, 1030, 705)
-CARD_CAPTION = (477, 83, 650, 116)
+CARD_CAPTION = (477, 87, 650, 131)
 MOVED_CARD_BADGES = (239, 361, 435, 630)
 DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16"
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
@@ -244,11 +244,11 @@ def next_window(screen, board):
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):
     # The details card scrolls independently from the surrounding board.
-    screen.scroll(850, 598, -68)
+    screen.scroll(945, 520, -68)
     for _ in range(16):
         if point := screen.find(pattern, rect):
             return point
-        screen.scroll(850, 599, 7)
+        screen.scroll(945, 520, 7)
         time.sleep(0.2)
     screen.snapshot("wekan-card-text-missing")
     raise AssertionError(f"The original card details did not show {pattern!r}")
@@ -296,12 +296,14 @@ def add_card_label(screen, suffix):
     screen.press(*create)
     time.sleep(0.8)
     screen.snapshot(f"wekan-{suffix.lower()}-label-created")
-    choice = screen.find(text(label), (466, 119, 818, 191))
-    if choice is not None:
-        screen.press(*choice)
-    elif not screen.find(text(label), (451, 193, 642, 239)):
-        screen.press(546, 145)
-    screen.press(905, 245)
+    choices = (466, 142, 818, 194)
+    choice = screen.find(text(label), choices) or screen.filled_button(
+        choices, FIXTURE_LABEL_COLOR, min_width=95,
+    )
+    if choice is None:
+        raise AssertionError("The new named label was absent from the original label menu")
+    screen.press(*choice)
+    screen.press(903, 249)
     verify_card_label(screen, label)
 
 
@@ -378,12 +380,9 @@ def post_comment(screen, suffix):
 
 
 def verify_comment(screen, comment):
-    # At the end of the details pane the comment appears under its author.
-    # Full-frame OCR reads its small monospace text more reliably than a crop.
-    screen.scroll(850, 598, 55)
-    x, y = screen.wait_for(text(comment), timeout=15)
-    if not (495 <= x <= 936 and 420 <= y <= 695):
-        raise AssertionError("The comment text was outside the open card's comment thread")
+    # A submitted comment is rendered below the composer after it collapses.
+    # Scan the card instead of relying on a single burst of wheel events.
+    card_text(screen, text(comment), (479, 133, 938, 699))
 
 
 def attach_image(screen, suffix):
@@ -411,7 +410,7 @@ def author_card_details(screen, card, suffix):
             screen.snapshot(f"wekan-{suffix.lower()}-card-{name}-incomplete")
             print(f"WeKan card {name}: {error}", flush=True)
             screen.key("Escape")
-            screen.scroll(850, 598, -68)
+            screen.scroll(945, 520, -68)
             if not screen.find(card_name(card), CARD_CAPTION):
                 open_card_details(screen, card, suffix)
     if errors:
@@ -419,6 +418,10 @@ def author_card_details(screen, card, suffix):
 
 
 def open_card_details(screen, card, suffix):
+    if screen.has_color((441, 180, 456, 605), (247, 247, 247), 350):
+        screen.scroll(945, 520, -68)
+        if screen.find(card_name(card), CARD_CAPTION):
+            return
     point = screen.wait_for(card_name(card), column_region(screen, "Done " + suffix), 25)
     screen.press(*point)
     screen.wait_for(card_name(card), CARD_CAPTION, 18)
@@ -435,7 +438,7 @@ def close_card_details(screen, card):
             screen.press(925, 101)
         else:
             # The cover can make the card taller than one burst of wheel events.
-            screen.scroll(850, 598, -48)
+            screen.scroll(945, 520, -48)
     raise AssertionError("The visible original card details did not close")
 
 
@@ -585,24 +588,30 @@ def reopen(screen, boards):
 
 
 def verify_first_round_readback(screen):
-    if not (screen.evidence / "wekan-board-offline-review.png").exists():
+    created = [
+        (board, suffix) for board, suffix in ((BOARD, "First"), (SECOND_BOARD, "Second"))
+        if (screen.evidence / ("wekan-board-" + board.lower().replace(" ", "-") + ".png")).exists()
+    ]
+    if not created:
         return
+    board, suffix = created[-1]
     screen.close_app("WeKan")
     screen.open_app("WeKan")
-    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})", APP, 150)
+    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(board)})", APP, 150)
     place_window(screen)
     if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
-    enter_board(screen, BOARD)
-    for title in ("Inbox First", "Done First"):
+    enter_board(screen, board)
+    for title in ("Inbox " + suffix, "Done " + suffix):
         name = title.lower().replace(" ", "-")
         if (screen.evidence / f"wekan-list-submitted-{name}.png").exists():
             column_region(screen, title)
-    if (screen.evidence / "wekan-first-second-window-moved-card.png").exists():
-        screen.wait_for(text("Review First"), column_region(screen, "Done First"), 25)
-        if screen.find(text("Review First"), column_region(screen, "Inbox First")):
+    if (screen.evidence / f"wekan-{suffix.lower()}-second-window-moved-card.png").exists():
+        review = card_name(fixture_card("Review", suffix))
+        screen.wait_for(review, column_region(screen, "Done " + suffix), 25)
+        if screen.find(review, column_region(screen, "Inbox " + suffix)):
             raise AssertionError("The moved card returned to its previous list after restart")
-    screen.snapshot("wekan-first-board-survived-app-restart")
+    screen.snapshot("wekan-board-survived-app-restart")
     print("PASS WeKan independent restart: original named board and the lists verified during its creation", flush=True)
 
 

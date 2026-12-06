@@ -522,8 +522,8 @@ def test_filter(screen, suffix):
     control = card_name(fixture_card("Control", suffix))
     cards = (232, 301, 435, 699)
     side = (871, 180, 1275, 703)
-    toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
-    screen.press(*(toggle or (749, 104)))
+    # Both fixture titles leave x=777 inside the board toolbar's Filter button.
+    screen.press(777, 104)
     time.sleep(0.5)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-open")
     def label_option():

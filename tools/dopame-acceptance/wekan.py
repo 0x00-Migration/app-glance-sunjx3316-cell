@@ -53,13 +53,16 @@ def card_name(title):
     return text(title)
 
 
+def place_window(screen):
+    # December may open the wide package at x=240. Move the native window
+    # into the work area while keeping its titlebar available for close checks.
+    title = screen.find(r"^WeKan$", (755, 48, 1220, 96))
+    if title:
+        screen.drag(title, (640, 46))
+
+
 def register(screen, account):
-    # The December desktop may open the 1280px WeKan package at x=240.
-    # Use the ordinary title-bar fill button before testing centered form controls.
-    title = screen.find(r"^WeKan$", (250, 52, 1230, 93))
-    if title and title[0] > 760:
-        screen.press(title[0], title[1])
-        screen.press(298, 74)
+    place_window(screen)
     screen.wait_for(LOGIN_NAME, AUTH, timeout=90)
     for _ in range(4):
         link = screen.find(REGISTER_LINK, AUTH)
@@ -214,6 +217,7 @@ def board_window(screen, board):
         time.sleep(1)
     else:
         raise AssertionError("The shell did not report a second WeKan window.")
+    place_window(screen)
     screen.wait_for(board_title(board), BOARD_TITLE, timeout=120)
     screen.snapshot("wekan-second-native-window")
 
@@ -547,6 +551,7 @@ def reopen(screen, boards):
     screen.close_app("WeKan")
     screen.open_app("WeKan")
     screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
+    place_window(screen)
     if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
     for index, (board, suffix, expected_theme) in enumerate(boards):
@@ -572,6 +577,7 @@ def verify_first_round_readback(screen):
     screen.close_app("WeKan")
     screen.open_app("WeKan")
     screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})", APP, 150)
+    place_window(screen)
     if screen.find(LOGIN_NAME, AUTH):
         login(screen, PRIMARY)
     enter_board(screen, BOARD)

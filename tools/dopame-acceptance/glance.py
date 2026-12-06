@@ -109,14 +109,29 @@ def save(screen, round_number):
     screen.press(*button)
     visible(screen, r"已\s*保\s*存", EDITOR_TOP, 25)
     screen.snapshot(f"glance-round-{round_number}-saved-editor")
+    capture_saved_state(screen, round_number, "after-save")
     screen.press(*visible(screen, r"返\s*回\s*面\s*板", EDITOR_TOP))
     visible(screen, HOME_MARK, DASHBOARD, 45)
 
 
 def capture_saved_state(screen, round_number, stage):
-    # This guest has a fresh QA account. Record only the Glance settings file checksum.
-    evidence = screen.guest_command("find /home/tester/.local/share/acde/apps/glance -maxdepth 4 "
-                                    "-type f -name settings.json -exec sha256sum '{}' ';' 2>&1 || true")
+    # Resolve the runtime's data mount for the isolated Glance test app, then record a checksum.
+    evidence = screen.guest_command(r"""
+        for pid in $(pgrep -u tester -x bun); do
+            grep -q 'acdes-run-app::glance:' "/proc/$pid/cgroup" || continue
+            data=$(tr '\000' '\n' <"/proc/$pid/environ" | sed -n 's/^ACDE_APP_DATA=//p' | head -n1)
+            case "$data" in
+                /*)
+                    printf 'Glance backend %s uses %s\n' "$pid" "$data"
+                    file="/proc/$pid/root$data/settings.json"
+                    sha256sum "$file" 2>&1 || true
+                    grep -F " $data " "/proc/$pid/mountinfo" || true
+                    ;;
+            esac
+        done
+        find /home/tester/.local/share/acde /home/tester/.local/state -maxdepth 6 -type f \
+            -path '*glance*/settings.json' -exec sha256sum '{}' ';' 2>/dev/null || true
+    """)
     (screen.evidence / f"glance-round-{round_number}-{stage}-state.txt").write_text(evidence, encoding="utf-8")
 
 

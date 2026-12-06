@@ -521,13 +521,13 @@ def test_filter(screen, suffix):
     review = card_name(fixture_card("Review", suffix))
     control = card_name(fixture_card("Control", suffix))
     cards = (232, 301, 435, 699)
-    side = (871, 219, 1275, 692)
+    side = (871, 180, 1275, 703)
     toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
     screen.press(*(toggle or (778, 96)))
     for _ in range(15):
-        if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=36):
+        if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=9):
             break
-        screen.scroll(1123, 614, 8)
+        screen.scroll(1258, 610, 7)
     else:
         raise AssertionError("The original filter sidebar never displayed the saved label")
     screen.press(*option)

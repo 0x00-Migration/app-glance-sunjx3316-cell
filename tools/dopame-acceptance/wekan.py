@@ -475,16 +475,20 @@ def open_card_details(screen, card, suffix):
 
 def close_card_details(screen, card):
     edge = (441, 180, 456, 605)
-    if screen.has_color(edge, (247, 247, 247), 350):
+    for _ in range(8):
+        if not screen.has_color(edge, (247, 247, 247), 350):
+            return
+        # The first Escape can close an attachment preview or the focused
+        # editor. Keep the same detail pane in view until it actually closes.
         screen.key("Escape")
-    for _ in range(9):
+        time.sleep(0.7)
         if not screen.has_color(edge, (247, 247, 247), 350):
             return
         if title := screen.find(card_name(card), CARD_CAPTION):
             screen.press(926, title[1])
             time.sleep(0.6)
         else:
-            # The cover can make the card taller than one burst of wheel events.
+            screen.press(1050, 630)
             screen.scroll(945, 520, -48)
     raise AssertionError("The visible original card details did not close")
 

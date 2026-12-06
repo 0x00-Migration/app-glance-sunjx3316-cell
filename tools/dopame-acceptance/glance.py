@@ -45,8 +45,20 @@ def open_editor(screen):
 
 
 def editor_top(screen):
-    screen.scroll(927, 577, -39)
-    visible(screen, r"返\s*回\s*面\s*板", EDITOR_TOP)
+    return_link = r"返\s*回\s*面\s*板"
+    if screen.find(return_link, EDITOR_TOP, invert=True):
+        return
+    # Focus the page's right padding so Home scrolls the document, even after a form edit.
+    screen.press(1023, 110)
+    screen.key("ctrl-home")
+    if screen.find(return_link, EDITOR_TOP, invert=True):
+        return
+    # The guest may apply a different wheel direction from the old image.
+    for steps in (-18, 36):
+        screen.scroll(927, 577, steps)
+        if screen.find(return_link, EDITOR_TOP, invert=True):
+            return
+    visible(screen, return_link, EDITOR_TOP)
 
 
 def find_by_scrolling(screen, pattern, rect, *, field=False):

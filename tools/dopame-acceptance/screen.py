@@ -324,6 +324,15 @@ class Screen:
                 opened.discard(window)
         return opened
 
+    def focused_app_window(self, title):
+        source = self.guest_command(
+            "journalctl -b --no-pager -o cat | grep -F 'desktop: focus window' | tail -30"
+        )
+        matches = re.findall(r'desktop: focus window (\d+) \(app Some\("([^"]+)"\).*? -> activate', source)
+        if matches and matches[-1][1] == title.lower():
+            return int(matches[-1][0])
+        return None
+
     def close_app(self, title):
         """Click the actual title-bar close control, including overlapped windows."""
         from PIL import Image

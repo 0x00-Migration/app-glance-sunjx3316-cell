@@ -57,7 +57,7 @@ def card_name(title):
 def place_window(screen):
     # December may open the wide package at x=240. Move the native window
     # into the work area while keeping its titlebar available for close checks.
-    title = screen.find(r"^WeKan$", (755, 48, 1220, 96))
+    title = screen.find(r"^WeKan(?:\s*[-–]\s*.+)?$", (755, 48, 1220, 96))
     if title:
         screen.drag(title, (640, 46))
 
@@ -221,25 +221,49 @@ def add_card(screen, column, title):
 
 def board_window(screen, board):
     before = screen.app_windows("WeKan")
+    if len(before) != 1:
+        raise AssertionError("WeKan must have exactly one original native window before creating the second.")
+    main = next(iter(before))
     action = screen.find(r"^New Window$|^新\s*窗\s*口$", (848, 78, 1170, 112))
     screen.press(*(action or (985, 96)))
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
-        if screen.app_windows("WeKan") - before:
+        opened = screen.app_windows("WeKan") - before
+        if len(opened) == 1:
             break
         time.sleep(1)
     else:
         raise AssertionError("The shell did not report a second WeKan window.")
-    place_window(screen)
+    companion = next(iter(opened))
+    wait_for_board_window(screen, companion, board)
     screen.wait_for(board_title(board), BOARD_TITLE, timeout=120)
     screen.snapshot("wekan-second-native-window")
+    print(f"WeKan native pair main={main}, companion={companion}", flush=True)
+    return main, companion
 
 
-def next_window(screen, board):
-    # The desktop task switcher's key chord changes the real native window.
-    screen.key("alt-tab")
-    time.sleep(2)
+def wait_for_board_window(screen, window, board):
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        if screen.focused_app_window("WeKan") == window:
+            break
+        time.sleep(1)
+    else:
+        screen.snapshot(f"wekan-native-focus-missing-{window}")
+        raise AssertionError(f"WeKan native window {window} did not receive focus.")
+    place_window(screen)
     screen.wait_for(board_title(board), BOARD_TITLE, 45)
+
+
+def focus_board_window(screen, target, board, from_companion):
+    if screen.focused_app_window("WeKan") != target:
+        label = r"^Main Window$|主\s*窗\s*口" if from_companion else r"^New Window$|新\s*窗\s*口"
+        action = screen.find(label, (860, 81, 1150, 126))
+        if action:
+            screen.press(*action)
+        else:
+            screen.key("alt-tab")
+    wait_for_board_window(screen, target, board)
 
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):
@@ -431,11 +455,12 @@ def close_card_details(screen, card):
     edge = (441, 180, 456, 605)
     if screen.has_color(edge, (247, 247, 247), 350):
         screen.key("Escape")
-    for _ in range(7):
+    for _ in range(9):
         if not screen.has_color(edge, (247, 247, 247), 350):
             return
-        if screen.find(card_name(card), CARD_CAPTION):
-            screen.press(925, 101)
+        if title := screen.find(card_name(card), CARD_CAPTION):
+            screen.press(926, title[1])
+            time.sleep(0.6)
         else:
             # The cover can make the card taller than one burst of wheel events.
             screen.scroll(945, 520, -48)
@@ -503,17 +528,17 @@ def round_board(screen, board, suffix):
     add_list(screen, todo)
     add_list(screen, done)
     add_card(screen, done, control)
-    board_window(screen, board)
-    next_window(screen, board)
+    main, companion = board_window(screen, board)
+    focus_board_window(screen, main, board, from_companion=True)
     add_card(screen, todo, review)
-    next_window(screen, board)
+    focus_board_window(screen, companion, board, from_companion=False)
     screen.wait_for(card_name(review), column_region(screen, todo), 45)
     screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
-    next_window(screen, board)
+    focus_board_window(screen, main, board, from_companion=True)
     start = screen.wait_for(card_name(review), column_region(screen, todo))
     x, y = screen.wait_for(card_name(control), column_region(screen, done))
     screen.drag(start, (x, y + 32))
-    next_window(screen, board)
+    focus_board_window(screen, companion, board, from_companion=False)
     screen.wait_for(card_name(review), column_region(screen, done), 45)
     if screen.find(card_name(review), column_region(screen, todo)):
         raise AssertionError("The second window still shows the moved card in the source column.")

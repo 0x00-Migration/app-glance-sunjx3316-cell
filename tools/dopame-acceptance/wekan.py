@@ -133,14 +133,15 @@ def logout(screen, account):
     # single-session action is below the account and board navigation links.
     signout = r"^(?:Log Out|Sign Out|退\s*出(?:\s*登\s*录)?|注\s*销)$"
     menu = (85, 130, 1209, 699)
-    screen.press(1115, 147)
-    screen.key("End")
-    for _ in range(8):
+    for attempt in range(8):
         choice = screen.find(signout, menu)
         if choice:
             screen.snapshot(f"wekan-signout-menu-{account}")
             screen.press(*choice)
             break
+        if attempt == 0:
+            screen.press(1115, 147)
+            screen.key("end")
         screen.scroll(1090, 569, 10)
     else:
         screen.snapshot(f"wekan-signout-menu-{account}")

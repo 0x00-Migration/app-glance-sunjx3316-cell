@@ -4,6 +4,13 @@ import { join } from 'node:path'
 export default {
   async fetch(request) {
     const path = new URL(request.url).pathname
+    if (request.method === 'GET' && (path === '/' || path === '/status.mjs')) {
+      const html = path === '/'
+      const file = new URL(html ? '../web/index.html' : '../web/status.mjs', import.meta.url)
+      return new Response(await readFile(file), {
+        headers: { 'content-type': html ? 'text/html; charset=utf-8' : 'text/javascript; charset=utf-8' },
+      })
+    }
     if (path === '/storage-report' && request.method === 'POST') {
       console.log('STORAGE PROBE', JSON.stringify(await request.json()))
       return new Response(null, { status: 204 })

@@ -8,12 +8,13 @@ import { createInterface } from 'node:readline'
 
 const root = path.resolve(import.meta.dirname, '..')
 const state = await mkdtemp(path.join(tmpdir(), 'glance-integration-'))
+const emptyState = await mkdtemp(path.join(tmpdir(), 'glance-restart-'))
 const binary = process.env.GLANCE_BIN || path.join(root, 'web', 'vendor', 'glance')
 
-async function launch() {
+async function launch(directory = state) {
   const child = spawn(process.execPath, ['server.mjs'], {
     cwd: root,
-    env: { ...process.env, GLANCE_BIN: binary, GLANCE_DATA_DIR: state, PORT: '0' },
+    env: { ...process.env, GLANCE_BIN: binary, GLANCE_DATA_DIR: directory, PORT: '0' },
     stdio: ['ignore', 'pipe', 'inherit'],
     windowsHide: true,
   })
@@ -31,20 +32,22 @@ async function launch() {
       })(),
       new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Adapter startup timed out')), 15000) }),
     ])
+    function sendSettings(method, value, origin = url) {
+      return fetch(url + '/__glance/api/settings', {
+        method,
+        headers: { 'Content-Type': 'application/json', Origin: origin },
+        body: JSON.stringify(value),
+        signal: AbortSignal.timeout(15000),
+      })
+    }
     return {
       async get(route) {
         const response = await fetch(url + route, { signal: AbortSignal.timeout(15000) })
         assert.equal(response.status, 200, await response.clone().text().then(text => text.slice(0, 500)))
         return response
       },
-      save(value, origin = url) {
-        return fetch(url + '/__glance/api/settings', {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json', Origin: origin },
-          body: JSON.stringify(value),
-          signal: AbortSignal.timeout(15000),
-        })
-      },
+      save: (value, origin) => sendSettings('PUT', value, origin),
+      restore: (value, origin) => sendSettings('POST', value, origin),
       async close() {
         const killTimer = setTimeout(() => child.kill('SIGKILL'), 10000)
         try {
@@ -76,8 +79,8 @@ async function checkDashboard(app, bookmarks) {
   assert.ok(rss.includes('本机 RSS 验收示例'), 'Glance displayed the bundled RSS item through its own feed renderer')
 }
 
-async function checkPersistedSettings(app, expected) {
-  assert.deepEqual(JSON.parse(await readFile(path.join(state, 'settings.json'), 'utf8')), expected)
+async function checkPersistedSettings(app, expected, directory = state) {
+  assert.deepEqual(JSON.parse(await readFile(path.join(directory, 'settings.json'), 'utf8')), expected)
   const restored = await (await app.get('/__glance/api/settings')).json()
   assert.deepEqual(restored, expected)
   return restored
@@ -85,11 +88,11 @@ async function checkPersistedSettings(app, expected) {
 
 let app
 
-async function reopen() {
+async function reopen(directory) {
   const previous = app
   app = undefined
   await previous.close()
-  app = await launch()
+  app = await launch(directory)
 }
 
 try {
@@ -135,10 +138,21 @@ try {
   await checkPersistedSettings(app, secondSaved)
   await checkDashboard(app, [firstLink.title, secondLink.title])
   console.log('PASS second restart: both rounds’ bookmarks and the RSS feed persisted')
+
+  await reopen(emptyState)
+  assert.equal((await (await app.get('/__glance/api/settings')).json()).revision, 0)
+  assert.equal((await app.restore(secondSaved, 'https://foreign.example')).status, 403)
+  const recovered = await app.restore(secondSaved)
+  assert.equal(recovered.status, 200, 'A private backup must restore into a fresh backend')
+  assert.deepEqual(await recovered.json(), secondSaved)
+  assert.deepEqual(await (await app.restore(firstSaved)).json(), secondSaved, 'An older backup cannot replace newer settings')
+  await checkPersistedSettings(app, secondSaved, emptyState)
+  await checkDashboard(app, [firstLink.title, secondLink.title])
+  console.log('PASS private backup restoration into a fresh backend')
 } finally {
   try {
     if (app) await app.close()
   } finally {
-    await rm(state, { recursive: true, force: true })
+    await Promise.all([state, emptyState].map(directory => rm(directory, { recursive: true, force: true })))
   }
 }

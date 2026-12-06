@@ -129,11 +129,22 @@ def logout(screen, account):
     # The registered user's avatar is the actual menu button on this toolbar.
     screen.press(1175, 95)
     screen.wait_for(r"^Member Settings$|成\s*员\s*设\s*置|显\s*示\s*我\s*的\s*依\s*赖\s*关\s*系", timeout=18)
-    screen.scroll(222, 595, 70)
-    screen.snapshot(f"wekan-signout-menu-{account}")
-    # Start just beyond the icon so an exact label selects only this session.
+    # Focus the menu's content before using its vertical scroll area. The
+    # single-session action is below the account and board navigation links.
     signout = r"^(?:Log Out|Sign Out|退\s*出(?:\s*登\s*录)?|注\s*销)$"
-    screen.press(*screen.wait_for(signout, (86, 121, 335, 699), timeout=22))
+    menu = (85, 130, 1209, 699)
+    screen.press(1115, 147)
+    screen.key("End")
+    for _ in range(8):
+        choice = screen.find(signout, menu)
+        if choice:
+            screen.snapshot(f"wekan-signout-menu-{account}")
+            screen.press(*choice)
+            break
+        screen.scroll(1090, 569, 10)
+    else:
+        screen.snapshot(f"wekan-signout-menu-{account}")
+        raise AssertionError("The original single-session WeKan logout is not visible in Member Settings.")
     screen.wait_for(LOGIN_NAME, AUTH, timeout=120)
     screen.snapshot(f"wekan-signed-out-{account}")
 
@@ -621,9 +632,19 @@ def run(screen):
 def run_on_fresh_guest(screen, round_number):
     board, suffix = {1: (BOARD, "First"), 2: (SECOND_BOARD, "Second")}[round_number]
     register(screen, PRIMARY)
-    logout(screen, PRIMARY)
-    login(screen, PRIMARY)
+    login_failure = None
+    try:
+        logout(screen, PRIMARY)
+        login(screen, PRIMARY)
+    except AssertionError as error:
+        login_failure = error
+        print(f"WeKan separate sign-out and password sign-in check: {error}", flush=True)
+        if screen.find(r"Member Settings|成\s*员\s*设\s*置", (40, 84, 320, 130)):
+            screen.press(1215, 107)
+        screen.wait_for(ADD_BOARD, APP, timeout=8)
     create_board(screen, board)
     round_board(screen, board, suffix)
     reopen(screen, [(board, suffix, set_board_color(screen))])
+    if login_failure:
+        raise login_failure
     print(f"PASS WeKan guest round {round_number}/2: visible core, live windows, and data and settings after close/reopen on an independent clean guest", flush=True)

@@ -18,7 +18,7 @@ await inspect('browser', () => {
 })
 await inspect('private', async () => {
   const { fs } = await import('acde:fs')
-  const seen = await fs.readFile('private', marker).then(() => true, () => false)
+  const seen = await fs.readText('private', marker).then(() => true, () => false)
   await fs.writeFile('private', marker, 'persisted')
   return seen
 })

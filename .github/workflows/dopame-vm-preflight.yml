@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: d0f7c5578bdffd52de84b5855c5031ea15cfbf12
+          ref: 309daf24518e9d8f143bacd16d6e4c88ad4ec8aa
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission

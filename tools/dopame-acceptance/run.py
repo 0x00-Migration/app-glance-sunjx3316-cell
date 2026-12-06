@@ -19,11 +19,21 @@ def storage_probe(screen):
     screen.snapshot("storage-reopen")
 
 
+def native_window_probe(screen):
+    screen.wait_for(r"PROBE\s+COMPLETE", (244, 94, 1032, 687), 65)
+    screen.click_text(r"Compare native windows")
+    screen.wait_for(r"NATIVE\s+WINDOW\s+PROBE\s+FINISHED", timeout=90)
+    screen.snapshot("native-window-probe")
+
+
 def main():
     app = sys.argv[1]
     screen = Screen()
     if app == "probe":
-        storage_probe(screen)
+        if len(sys.argv) > 2 and sys.argv[2] == "windows":
+            native_window_probe(screen)
+        else:
+            storage_probe(screen)
         return
     tests = {"glance": glance, "puter": puter, "wekan": wekan}
     try:

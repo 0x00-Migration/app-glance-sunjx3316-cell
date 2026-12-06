@@ -1,5 +1,8 @@
 import { mkdir, readFile, statfs, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+
+const backend = randomUUID()
 
 function recordHeaders(request, source) {
   const document = request.headers.get('acde-document')
@@ -28,6 +31,16 @@ export default {
     if (path === '/storage-report' && request.method === 'POST') {
       console.log('STORAGE PROBE', JSON.stringify(await request.json()))
       return new Response(null, { status: 204 })
+    }
+    if (path === '/window-report' && request.method === 'POST') {
+      const folder = process.env.ACDE_APP_DATA
+      const marker = join(folder, 'native-window-probe.txt')
+      const event = await request.json()
+      const prior = await readFile(marker, 'utf8').catch(() => '')
+      if (event.gate === 'primary') await writeFile(marker, backend, { mode: 0o600 })
+      const result = { ...event, backend, prior, hostWindow: request.headers.get('acde-window') }
+      console.log('WINDOW PROBE', JSON.stringify(result))
+      return Response.json(result)
     }
     if (path !== '/storage-status' || request.method !== 'POST')
       return new Response('Not found', { status: 404 })

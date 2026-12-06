@@ -23,14 +23,15 @@ async function readPrivateFile(fs) {
   }
 }
 
-export async function restoreSavedSettings() {
+export async function syncPanelSettings() {
   const fs = await nativeFiles
   const raw = fs ? (await readPrivateFile(fs))?.text : localStorage.getItem(localKey)
-  if (!raw) return null
-  const saved = JSON.parse(raw)
+  const saved = raw ? JSON.parse(raw) : null
   const current = await fetchSettings()
-  if (saved.revision <= current.revision) return null
-  return fetchSettings('POST', saved)
+  const savedRevision = saved?.revision ?? 0
+  if (savedRevision > current.revision) return fetchSettings('POST', saved)
+  if (current.revision > savedRevision) await writeSavedSettings(current)
+  return current
 }
 
 export async function writeSavedSettings(settings) {
@@ -45,6 +46,9 @@ export async function writeSavedSettings(settings) {
       const result = await fs.writeFile('private', filename, contents, options)
       if (result.inPlace) throw new Error('私有文件无法安全替换。')
     } else {
+      const previous = localStorage.getItem(localKey)
+      if (previous && JSON.parse(previous).revision > settings.revision)
+        throw new Error('已存在更新的设置。')
       localStorage.setItem(localKey, contents)
     }
   } catch {

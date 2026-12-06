@@ -141,11 +141,13 @@ try {
 
   await reopen(emptyState)
   assert.equal((await (await app.get('/__glance/api/settings')).json()).revision, 0)
+  assert.ok((await (await app.get('/')).text()).includes('data-panel-revision="0"'))
   assert.equal((await app.restore(secondSaved, 'https://foreign.example')).status, 403)
   const recovered = await app.restore(secondSaved)
   assert.equal(recovered.status, 200, 'A private backup must restore into a fresh backend')
   assert.deepEqual(await recovered.json(), secondSaved)
   assert.deepEqual(await (await app.restore(firstSaved)).json(), secondSaved, 'An older backup cannot replace newer settings')
+  assert.ok((await (await app.get('/')).text()).includes('data-panel-revision="2"'))
   await checkPersistedSettings(app, secondSaved, emptyState)
   await checkDashboard(app, [firstLink.title, secondLink.title])
   console.log('PASS private backup restoration into a fresh backend')

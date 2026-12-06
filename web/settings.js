@@ -1,4 +1,4 @@
-import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './settings-store.mjs'
+import { fetchSettings, syncPanelSettings, writeSavedSettings } from './settings-store.mjs'
 
 (() => {
   'use strict'
@@ -19,6 +19,7 @@ import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './setti
   const inputs = [...document.querySelectorAll('form input')]
   let settings
   let changed = false
+  let backupPending = false
   let pending = false
 
   function showError(message = '') {
@@ -33,7 +34,7 @@ import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './setti
   function updateControls() {
     byId('rss-fields').disabled = pending || !settings
     byId('bookmark-fields').disabled = pending || !settings
-    save.disabled = pending || !settings || (!changed && !hasUnaddedFields())
+    save.disabled = pending || !settings || (!changed && !backupPending && !hasUnaddedFields())
     discard.disabled = pending
     retry.disabled = pending
     for (const button of document.querySelectorAll('.remove')) button.disabled = pending
@@ -117,7 +118,7 @@ import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './setti
     showError()
     updateControls()
     try {
-      settings = (await restoreSavedSettings()) ?? await fetchSettings()
+      settings = await syncPanelSettings()
       status.textContent = '设置已载入。'
       render()
     } catch {
@@ -221,13 +222,17 @@ import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './setti
     showError()
     updateControls()
     try {
-      settings = await fetchSettings('PUT', settings)
+      if (changed) {
+        settings = await fetchSettings('PUT', settings)
+        changed = false
+        backupPending = true
+      }
       await writeSavedSettings(settings)
-      changed = false
+      backupPending = false
       status.textContent = '已保存。'
       render()
     } catch (failure) {
-      status.textContent = '有未保存的更改。'
+      status.textContent = backupPending ? '设置已应用，持久副本尚未保存。' : '有未保存的更改。'
       showError(failure.message)
     } finally {
       pending = false
@@ -236,9 +241,13 @@ import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './setti
   })
 
   byId('back').addEventListener('click', (event) => {
-    if (!pending && !changed && !hasUnaddedFields()) return
+    if (!pending && !changed && !backupPending && !hasUnaddedFields()) return
     event.preventDefault()
     if (pending) return
+    if (backupPending) {
+      showError('请重试保存持久副本后再返回。')
+      return
+    }
     showError('保存后即可返回，也可以放弃本次更改。')
     discard.hidden = false
     discard.focus()

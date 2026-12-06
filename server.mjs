@@ -29,8 +29,9 @@ const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
 const settingsFiles = new Map([
   ['/__glance/settings', ['settings.html', 'text/html; charset=utf-8']],
   ['/__glance/settings.js', ['settings.js', 'text/javascript; charset=utf-8']],
-  ['/__glance/settings-store.mjs', ['settings-store.mjs', 'text/javascript; charset=utf-8']],
-  ['/__glance/restore-dashboard.mjs', ['restore-dashboard.mjs', 'text/javascript; charset=utf-8']],
+  ['/settings.js', ['settings.js', 'text/javascript; charset=utf-8']],
+  ['/settings-store.mjs', ['settings-store.mjs', 'text/javascript; charset=utf-8']],
+  ['/restore-dashboard.mjs', ['restore-dashboard.mjs', 'text/javascript; charset=utf-8']],
   ['/__glance/settings.css', ['settings.css', 'text/css; charset=utf-8']],
   ['/__glance/font.otf', ['vendor/glance-cjk.otf', 'font/otf']],
 ])
@@ -50,7 +51,7 @@ const dashboardStyles = `<link rel="stylesheet" href="/__glance/font.css"><style
     .body-content > .header-container { --header-items-gap: 1.5rem; }
     .header-container .logo { display: none; }
   }
-</style><script type="module" src="/__glance/restore-dashboard.mjs"></script>`
+</style><script type="module" src="/restore-dashboard.mjs"></script>`
 
 let settings
 let active
@@ -204,7 +205,7 @@ async function readSettings() {
   }
 }
 
-async function dashboard(worker, slug) {
+async function dashboard(worker, slug, revision) {
   const [shell, fragment] = await Promise.all([
     fetch(worker.url + '/' + slug, { signal: AbortSignal.timeout(5500) }),
     fetch(worker.url + '/api/pages/' + slug + '/content/', { signal: AbortSignal.timeout(6500) }),
@@ -215,7 +216,7 @@ async function dashboard(worker, slug) {
   if (!html.includes(placeholder)) throw new Error('Glance 面板结构与此版本不匹配。')
   return html
     .replace(/<script type="module"[^>]*><\/script>/g, '')
-    .replace(placeholder, () => '<div class="page-content" id="page-content">' + content + '</div>')
+    .replace(placeholder, () => `<div class="page-content" id="page-content" data-panel-revision="${revision}">${content}</div>`)
     .replace('class="page" id="page" aria-live="polite" aria-busy="true"', 'class="page content-ready" id="page" aria-live="polite" aria-busy="false"')
     .replace(/<title>[^<]*<\/title>/, '<title>Glance</title>')
     .replace(/(<nav class="desktop-navigation[^"]*"[^>]*>)([\s\S]*?)(<\/nav>)/,
@@ -251,7 +252,7 @@ async function handle(req, res) {
   try {
     if (['/', '/home', '/feeds'].includes(pathname)) {
       const slug = pathname === '/feeds' ? 'feeds' : 'home'
-      const html = await dashboard(worker, slug)
+      const html = await dashboard(worker, slug, settings.revision)
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
       return res.end(html)
     }

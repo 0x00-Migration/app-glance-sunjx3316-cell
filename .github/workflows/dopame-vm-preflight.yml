@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: 54078973e8c82ef2af1572bc24ea80427d75bb0e
+          ref: c1b840a9d1f16ed54af55c9d23f75595bb9c4c1b
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission
@@ -350,9 +350,11 @@ jobs:
         if: matrix.app == 'probe'
         shell: bash
         run: |
-          /usr/bin/python3 tools/dopame-acceptance/run.py probe "$WEKAN_GUEST_ROUND"
+          result=0
+          /usr/bin/python3 tools/dopame-acceptance/run.py probe "$WEKAN_GUEST_ROUND" || result=$?
           timeout 25 acdev vm run -- 'journalctl -b --no-pager -o cat | grep -E "STORAGE PROBE|PROBE HEADERS|WINDOW PROBE|window(open|close) window.*app Some\(\"probe\"\)"' |
             tee "$VM_EVIDENCE/storage-probe.log"
+          exit "$result"
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()
         shell: bash

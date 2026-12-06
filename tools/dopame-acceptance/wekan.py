@@ -526,13 +526,17 @@ def test_filter(screen, suffix):
     screen.press(*(toggle or (749, 104)))
     time.sleep(0.5)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-open")
-    # The short layout initially has a full-width search input at y=610.
-    # Keep the pointer in the panel padding so the wheel reaches its scroll container.
+    def label_option():
+        return screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=9)
+
     for attempt in range(12):
-        if option := screen.find(text(mark), side) or screen.filled_button(side, FIXTURE_LABEL_COLOR, min_width=9):
+        if option := label_option():
             break
-        x, y = (1217, 548) if attempt % 2 == 0 else (1273, 551)
-        screen.scroll(x, y, 3)
+        # Use the panel body for the wheel, and the visible track for page steps.
+        if attempt in (3, 7):
+            screen.press(1275, 552)
+        else:
+            screen.scroll(1217, 548, 3)
         if attempt == 2:
             screen.snapshot(f"wekan-{suffix.lower()}-label-filter-scrolled")
     else:
@@ -541,11 +545,11 @@ def test_filter(screen, suffix):
     screen.wait_for(review, cards)
     if screen.find(control, cards):
         raise AssertionError("The unlabelled comparison card survived inclusive filtering.")
-    screen.press(*option)
+    screen.press(*(label_option() or option))
     screen.wait_for(control, cards)
     if screen.find(review, cards):
         raise AssertionError("The labelled card survived an exclusion filter.")
-    screen.press(*option)
+    screen.press(*(label_option() or option))
     screen.wait_for(review, cards)
     screen.wait_for(control, cards)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")

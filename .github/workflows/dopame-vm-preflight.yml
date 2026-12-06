@@ -254,8 +254,16 @@ jobs:
           for attempt in 1 2 3; do
             if tester_logged_in; then break; fi
             echo "Selecting the test account through the VM display (attempt $attempt)."
-            timeout 25 "$vnc" -s 127.0.0.1 move 550 435 click 1 pause 3
-            timeout 25 "$vnc" -s 127.0.0.1 type "$ACDEV_VM_PASSWORD" key enter
+            # Wake the greeter, then select tester from the account list at the lower left.
+            timeout 25 "$vnc" -s 127.0.0.1 move 640 418 click 1 pause 2 move 93 754 click 1 pause 2
+            acdev vm screenshot "$VM_EVIDENCE/greeter-tester-$attempt.png"
+            /usr/bin/python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).crop((450, 370, 825, 452)).save(sys.argv[2])' \
+              "$VM_EVIDENCE/greeter-tester-$attempt.png" "$RUNNER_TEMP/greeter-account.png"
+            if ! tesseract "$RUNNER_TEMP/greeter-account.png" stdout --psm 6 -l eng 2>/dev/null | grep -Eiq '\btester\b'; then
+              echo 'Tester is not selected in the current frame.'
+              continue
+            fi
+            timeout 25 "$vnc" -s 127.0.0.1 move 610 478 click 1 type "$ACDEV_VM_PASSWORD" key enter
             sleep 18
           done
           tester_logged_in

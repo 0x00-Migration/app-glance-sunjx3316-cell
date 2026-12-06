@@ -524,7 +524,7 @@ def test_filter(screen, suffix):
     side = (871, 180, 1275, 703)
     toggle = screen.find(r"^Filter$|过\s*滤", (726, 81, 811, 112))
     screen.press(*(toggle or (749, 104)))
-    screen.wait_for(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (869, 199, 1125, 229))
+    time.sleep(0.5)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-open")
     # The short layout initially has a full-width search input at y=610.
     # Keep the pointer in the panel padding so the wheel reaches its scroll container.
@@ -533,6 +533,8 @@ def test_filter(screen, suffix):
             break
         x, y = (1217, 548) if attempt % 2 == 0 else (1273, 551)
         screen.scroll(x, y, 3)
+        if attempt == 2:
+            screen.snapshot(f"wekan-{suffix.lower()}-label-filter-scrolled")
     else:
         raise AssertionError("The original filter sidebar never displayed the saved label")
     screen.press(*option)

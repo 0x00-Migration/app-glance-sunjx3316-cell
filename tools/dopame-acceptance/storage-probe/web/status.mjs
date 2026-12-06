@@ -34,3 +34,61 @@ await inspect('opfs', async () => {
 
 await fetch('/storage-report', { method: 'POST', body: JSON.stringify(state) }).catch(() => {})
 document.querySelector('#results').textContent = `${JSON.stringify(state, null, 2)}\nPROBE COMPLETE`
+
+const { default: native } = await import('acde:window')
+const { open } = await import('acde:open')
+const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
+const report = async data => {
+  const response = await fetch('/window-report', {
+    method: 'POST',
+    body: JSON.stringify({ native: native.id, ...data }),
+  })
+  return response.json()
+}
+let bus
+try {
+  bus = new BroadcastChannel('probe-window-channel')
+  bus.onmessage = event => {
+    void report({ gate: 'message', value: event.data })
+  }
+} catch {}
+
+let reportedMode
+async function child(mode, owner) {
+  if (!mode || mode === reportedMode) return
+  reportedMode = mode
+  await report({ gate: 'child', mode, owner, broadcast: !!bus })
+  bus?.postMessage({ mode, from: native.id })
+  if (native.id !== owner) {
+    await wait(1500)
+    await native.close()
+  }
+}
+native.on('request', request => {
+  if (request.kind === 'board-window') void child(request.mode, request.owner)
+})
+const query = new URLSearchParams(location.search)
+if (query.has('child')) void child(query.get('child'), Number(query.get('owner')))
+
+document.querySelector('#windows').onclick = async () => {
+  await report({ gate: 'primary', broadcast: !!bus })
+  const size = [850, 670]
+  for (const [mode, flags] of [
+    ['native-parent-forced', { newWindow: true, parent: native.id }],
+    ['native-parent-default', { parent: native.id }],
+    ['native-forced', { newWindow: true }],
+  ]) {
+    const path = '/?child=' + mode + '&owner=' + native.id
+    try {
+      const opened = await open('probe', { kind: 'board-window', mode, owner: native.id, path }, { ...flags, path, size })
+      await report({ gate: 'opened', mode, windowOpened: opened.window, instance: opened.instance })
+    } catch (error) { await report({ gate: 'error', mode, error: String(error) }) }
+    await wait(5000)
+  }
+  try {
+    const result = window.open('/?child=standard-popup&owner=' + native.id, '_blank', 'popup,width=850,height=670')
+    await report({ gate: 'browser-popup', opened: !!result })
+  } catch (error) { await report({ gate: 'error', mode: 'standard-popup', error: String(error) }) }
+  await wait(5000)
+  document.querySelector('#results').textContent = 'NATIVE WINDOW PROBE FINISHED'
+}

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -347,8 +347,8 @@ jobs:
         if: matrix.app == 'probe'
         shell: bash
         run: |
-          /usr/bin/python3 tools/dopame-acceptance/run.py probe
-          timeout 25 acdev vm run -- 'journalctl -b --no-pager -o cat | grep -E "STORAGE PROBE|PROBE HEADERS"' |
+          /usr/bin/python3 tools/dopame-acceptance/run.py probe "$WEKAN_GUEST_ROUND"
+          timeout 25 acdev vm run -- 'journalctl -b --no-pager -o cat | grep -E "STORAGE PROBE|PROBE HEADERS|WINDOW PROBE|window(open|close) window.*app Some\(\"probe\"\)"' |
             tee "$VM_EVIDENCE/storage-probe.log"
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()

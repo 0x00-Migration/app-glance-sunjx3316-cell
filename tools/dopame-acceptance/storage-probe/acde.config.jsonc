@@ -4,8 +4,10 @@
   "label": "Probe",
   "icon": "computer",
   "entry": "/",
+  "multiple": true,
+  "requests": ["board-window"],
   "framework": "none",
   "public": "web",
-  "backend": { "entry": "server.mjs", "port": 4193 },
-  "capabilities": { "fs": true }
+  "backend": { "entry": "server.mjs", "port": 4193, "lifetime": "app" },
+  "capabilities": { "fs": true, "open": ["probe"] }
 }

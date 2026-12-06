@@ -3,7 +3,7 @@
   "id": "probe",
   "label": "Probe",
   "icon": "computer",
-  "entry": "index.html",
+  "entry": "/",
   "framework": "none",
   "public": "web",
   "backend": { "entry": "server.mjs", "port": 4193 },

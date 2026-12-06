@@ -433,11 +433,24 @@ def verify_comment(screen, comment):
 
 def attach_image(screen, suffix):
     filename = f"proof-{suffix.lower()}.png"
-    _, y = card_text(screen, r"Attachments|附\s*件", (470, 135, 630, 564))
+    heading = r"Attachments|附\s*件"
+    heading_area = (470, 88, 630, 564)
+    computer = r"Computer|本\s*机|电\s*脑|从\s*设\s*备"
+    _, y = card_text(screen, heading, heading_area)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-location")
-    screen.press(470, y + 42)
+    for _ in range(4):
+        # Taking focus can scroll the button down on the first press.
+        plus = screen.gray_plus((454, y + 18, 487, y + 66))
+        screen.press(*(plus or (470, y + 42)))
+        time.sleep(0.7)
+        if choice := screen.find(computer, (438, 86, 1140, 705)):
+            break
+        if position := screen.find(heading, heading_area):
+            _, y = position
+    else:
+        choice = screen.wait_for(computer, (438, 86, 1140, 705), timeout=10)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
-    screen.click_text(r"Computer|本\s*机|电\s*脑|从\s*设\s*备", CARD_PANEL, timeout=16)
+    screen.press(*choice)
     screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
     card_text(screen, text(filename))
     screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)

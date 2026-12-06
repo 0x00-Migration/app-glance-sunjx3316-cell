@@ -1,7 +1,8 @@
+import { fetchSettings, restoreSavedSettings, writeSavedSettings } from './settings-store.mjs'
+
 (() => {
   'use strict'
 
-  const api = '/__glance/api/settings'
   const limit = 24
   const sampleTitle = '内置 RSS 示例'
   const byId = (id) => document.getElementById(id)
@@ -109,13 +110,6 @@
     render()
   }
 
-  async function request(options) {
-    const response = await fetch(api, options)
-    const result = await response.json()
-    if (!response.ok) throw new Error(result.error || '请求失败，请重试。')
-    return result
-  }
-
   async function load() {
     pending = true
     status.textContent = '正在读取面板设置…'
@@ -123,7 +117,7 @@
     showError()
     updateControls()
     try {
-      settings = await request()
+      settings = (await restoreSavedSettings()) ?? await fetchSettings()
       status.textContent = '设置已载入。'
       render()
     } catch {
@@ -227,11 +221,8 @@
     showError()
     updateControls()
     try {
-      settings = await request({
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings),
-      })
+      settings = await fetchSettings('PUT', settings)
+      await writeSavedSettings(settings)
       changed = false
       status.textContent = '已保存。'
       render()

@@ -29,6 +29,8 @@ const feedXml = `<?xml version="1.0" encoding="UTF-8"?>
 const settingsFiles = new Map([
   ['/__glance/settings', ['settings.html', 'text/html; charset=utf-8']],
   ['/__glance/settings.js', ['settings.js', 'text/javascript; charset=utf-8']],
+  ['/__glance/settings-store.mjs', ['settings-store.mjs', 'text/javascript; charset=utf-8']],
+  ['/__glance/restore-dashboard.mjs', ['restore-dashboard.mjs', 'text/javascript; charset=utf-8']],
   ['/__glance/settings.css', ['settings.css', 'text/css; charset=utf-8']],
   ['/__glance/font.otf', ['vendor/glance-cjk.otf', 'font/otf']],
 ])
@@ -48,7 +50,7 @@ const dashboardStyles = `<link rel="stylesheet" href="/__glance/font.css"><style
     .body-content > .header-container { --header-items-gap: 1.5rem; }
     .header-container .logo { display: none; }
   }
-</style>`
+</style><script type="module" src="/__glance/restore-dashboard.mjs"></script>`
 
 let settings
 let active
@@ -156,12 +158,7 @@ async function launchWorker(value) {
   }
 }
 
-async function saveSettings(candidate, res) {
-  if (candidate.revision !== settings.revision) {
-    json(res, 409, { error: '另一窗口已保存更新。请重新打开编辑面板后再修改。' })
-    return
-  }
-  const next = { ...candidate, revision: candidate.revision + 1 }
+async function replaceSettings(next) {
   let replacement
   try {
     replacement = await launchWorker(next)
@@ -176,6 +173,18 @@ async function saveSettings(candidate, res) {
   settings = next
   active = replacement
   retire(previous)
+}
+
+async function updateSettings(candidate, restore, res) {
+  if (restore) {
+    if (candidate.revision > settings.revision) await replaceSettings(candidate)
+  } else {
+    if (candidate.revision !== settings.revision) {
+      json(res, 409, { error: '另一窗口已保存更新。请重新打开编辑面板后再修改。' })
+      return
+    }
+    await replaceSettings({ ...candidate, revision: candidate.revision + 1 })
+  }
   json(res, 200, settings)
 }
 
@@ -229,10 +238,10 @@ async function handle(req, res) {
   await ready
   if (pathname === '/__glance/api/settings') {
     if (req.method === 'GET') return json(res, 200, settings)
-    if (req.method !== 'PUT') return json(res, 405, { error: '此操作不支持该请求。' })
+    if (!['PUT', 'POST'].includes(req.method)) return json(res, 405, { error: '此操作不支持该请求。' })
     if (!isSameOrigin(req)) return json(res, 403, { error: '请从 Glance 应用窗口保存。' })
     const candidate = await requestSettings(req)
-    const change = pending.then(() => saveSettings(candidate, res))
+    const change = pending.then(() => updateSettings(candidate, req.method === 'POST', res))
     pending = change.catch(() => {})
     return change
   }

@@ -8,5 +8,5 @@
   "framework": "none",
   "public": "web",
   "backend": { "entry": "server.mjs", "port": 4194 },
-  "capabilities": {}
+  "capabilities": { "fs": true }
 }

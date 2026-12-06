@@ -1,8 +1,8 @@
-name: Dopame OS November 22 acceptance
+name: Dopame OS December 3 acceptance
 
 on:
   push:
-    branches: [codex/dopame-1122-acceptance, codex/glance-1122-acceptance]
+    branches: [codex/dopame-1203-acceptance]
   workflow_dispatch:
 
 permissions:
@@ -15,13 +15,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.ref_name == 'codex/glance-1122-acceptance' && '["glance"]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '["wekan"]' || '["puter", "wekan"]') }}
+        include:
+          - app: puter
+            pass: both
+          - app: wekan
+            pass: '1'
+          - app: wekan
+            pass: '2'
+          - app: glance
+            pass: both
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
-      WEKAN_GUEST_ROUND: ${{ contains(github.event.head_commit.message || '', '[wekan-first-pass]') && '1' || contains(github.event.head_commit.message || '', '[wekan-second-pass]') && '2' || '' }}
-      DOPAME_ISO: dopameos-20261122T062717Z-x86_64.iso
-      DOPAME_ISO_SHA256: 5d4b3815e8c304943b746237050c34218374150f5203e66c27e6263a6cecc483
+      WEKAN_GUEST_ROUND: ${{ matrix.pass }}
+      DOPAME_ISO: dopameos-20261203T125313Z-x86_64.iso
+      DOPAME_ISO_SHA256: 7273e08ad61ba97a13ecc64207938811a5db72be73e026a2fe38c249ac119fdd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -36,7 +44,7 @@ jobs:
         timeout-minutes: 9
         shell: bash
         run: |
-          printf 'ACDEV_VM_DIR=%s/dopame-vm-1122\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'ACDEV_VM_DIR=%s/dopame-vm-1203\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'VM_EVIDENCE=%s/dopame-vm-evidence\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           guest_password=$(openssl rand -hex 12)
           printf '::add-mask::%s\n' "$guest_password"
@@ -87,7 +95,7 @@ jobs:
             sudo setfacl -m "u:$USER:rw" /dev/kvm
           fi
           if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-            echo "::error::This hosted runner did not expose a usable /dev/kvm. The November 22 installer timed out in software emulation."
+            echo "::error::This hosted runner did not expose a usable /dev/kvm."
             exit 1
           fi
           ls -l /dev/kvm
@@ -101,7 +109,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 6477840e716019f3dd33f2bcc5fc87517b6986b1
+          ref: 8d032392ea75cd2378225a65b65494ffe1276f2f
           path: candidate
           submodules: true
           persist-credentials: false
@@ -111,7 +119,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: 2b1526cdbfe40e295fa6336954614100f31036fc
+          ref: af3804a7e4708ac3d1de6ff39aab0fbec4704fa2
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission
@@ -127,12 +135,11 @@ jobs:
         id: reviewed-package
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
-          key: dopame-1122-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || github.sha }}
+          key: dopame-1203-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit }}
       - name: Build the reviewed application package
         if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          acdev --version | grep -F '1.2.3'
           if [[ "$TEST_APP" == probe ]]; then
             cd tools/dopame-acceptance/probe
           else
@@ -163,13 +170,22 @@ jobs:
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
           key: ${{ steps.reviewed-package.outputs.cache-primary-key }}
+      - name: Record the submitted revision, tool version, and test package checksum
+        shell: bash
+        run: |
+          {
+            git -C candidate rev-parse HEAD
+            acdev --version | grep -F '1.2.3'
+            sha256sum "$RUNNER_TEMP/application-package.tar.gz"
+            printf '%s  %s\n' "$DOPAME_ISO_SHA256" "$DOPAME_ISO"
+          } | tee "$VM_EVIDENCE/submission-and-image.txt"
       - name: Restore the never-booted base disk prepared from the verified ISO
         uses: actions/cache/restore@v4
         id: base-image
         with:
-          path: ${{ runner.temp }}/dopame-vm-1122/images/dopameos-20261122T062717Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1122-5d4b3815-acdev-1.2.3-qemu-24.04-v1
-      - name: Verify and prepare the exact November 22 ISO
+          path: ${{ runner.temp }}/dopame-vm-1203/images/dopameos-20261203T125313Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1203-7273e08a-acdev-1.2.3-qemu-24.04-v1
+      - name: Verify and prepare the exact December 3 ISO
         if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 14
         shell: bash
@@ -205,8 +221,8 @@ jobs:
         if: steps.base-image.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dopame-vm-1122/images/dopameos-20261122T062717Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1122-5d4b3815-acdev-1.2.3-qemu-24.04-v1
+          path: ${{ runner.temp }}/dopame-vm-1203/images/dopameos-20261203T125313Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1203-7273e08a-acdev-1.2.3-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash
@@ -342,7 +358,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: november-22-${{ matrix.app }}-vm-evidence
+          name: december-03-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

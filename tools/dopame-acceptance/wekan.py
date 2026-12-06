@@ -553,7 +553,9 @@ def test_filter(screen, suffix):
     screen.wait_for(review, cards)
     screen.wait_for(control, cards)
     screen.snapshot(f"wekan-{suffix.lower()}-label-filter-verified")
-    screen.press(1256, 185)
+    # Return to the sidebar's home view. Closing and reopening the sidebar
+    # retains its previous filter view and scroll position.
+    screen.press(880, 213)
     print(f"PASS WeKan visible label filter includes, excludes, and clears {mark}", flush=True)
 
 
@@ -600,19 +602,12 @@ def round_board(screen, board, suffix):
 
 def set_board_color(screen):
     prior = screen.dominant_color(THEME_SAMPLE)
-    screen.press(1246, 135)
-    side = (864, 159, 1275, 529)
+    side = (865, 188, 1185, 542)
     settings = r"Board Settings|Board Menu|看\s*板\s*设\s*置"
-    if not screen.find(settings, side):
-        screen.scroll(1144, 567, -62)
-        if screen.find(r"Filter (?:Cards|Lists)|过\s*滤\s*卡\s*片\s*或\s*列\s*表", (870, 187, 1115, 228)) or screen.has_color(
-            (871, 196, 889, 215), (0, 95, 204), 10,
-        ):
-            screen.press(880, 205)
     screen.snapshot("wekan-board-settings-menu")
     screen.click_text(settings, side, timeout=20)
     screen.snapshot("wekan-board-color-entry")
-    screen.click_text(r"Change Color|Change Colour|更\s*改\s*颜\s*色", APP)
+    screen.click_text(r"Change Colou?r|(?:更\s*[改换]|修\s*改|改\s*变)\s*(?:看\s*板\s*)?(?:背\s*景\s*)?颜\s*色", APP)
     swatch = screen.find(r"wisteria", APP) or screen.filled_button((150, 151, 1275, 676), (142, 68, 173), min_width=19)
     if swatch is None:
         raise AssertionError("WeKan did not show the selected named purple swatch")
@@ -622,6 +617,7 @@ def set_board_color(screen):
     if expected == prior:
         raise AssertionError("The WeKan board colour did not change when the menu action ran.")
     screen.snapshot("wekan-theme-before-close")
+    print("PASS WeKan board color changed in the original settings menu", flush=True)
     return expected
 
 

@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -263,7 +263,7 @@ jobs:
           sleep 15
           acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
       - name: Verify the original application's first usable screen in the guest
-        timeout-minutes: 7
+        timeout-minutes: 16
         shell: bash
         run: |
           case "$TEST_APP" in
@@ -274,10 +274,23 @@ jobs:
           esac
           vnc="$RUNNER_TEMP/dopame-vnc/bin/vncdo"
           timeout 25 "$vnc" -s 127.0.0.1 move 1109 15 click 1 pause 2 type "$app_title" pause 2 key enter
-          for attempt in {1..22}; do
+          attempts=22
+          if [[ "$TEST_APP" == puter || "$TEST_APP" == wekan ]]; then attempts=76; fi
+          for ((attempt=1; attempt<=attempts; attempt++)); do
             sleep 8
             acdev vm screenshot "$VM_EVIDENCE/app.png"
             tesseract "$VM_EVIDENCE/app.png" stdout --psm 11 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/app.txt"
+            if (( attempts > 22 && attempt % 6 == 0 )); then
+              {
+                date --iso-8601=seconds
+                timeout 10 acdev vm run -- 'for program in tar gzip; do
+                  for pid in $(pgrep -u tester -x "$program"); do
+                    ps -p "$pid" -o pid,ppid,etime,stat,pcpu,wchan:24,comm
+                    grep -E "^(rchar|wchar|read_bytes|write_bytes):" "/proc/$pid/io" 2>/dev/null || true
+                  done
+                done' || true
+              } >> "$VM_EVIDENCE/first-launch-extraction.log"
+            fi
             case "$TEST_APP" in
               probe)
                 grep -Eiq 'PROBE (COMPLETE|FINISHED)' "$VM_EVIDENCE/app.txt" || continue

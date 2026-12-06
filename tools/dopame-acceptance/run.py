@@ -12,6 +12,7 @@ def storage_probe(screen):
     ready = r"PROBE\s+COMPLETE"
     screen.wait_for(ready, (244, 94, 1032, 687), 65)
     screen.snapshot("storage-first-open")
+    screen.press(640, 150)
     screen.close_app("Probe")
     screen.open_app("Probe")
     screen.wait_for(ready, (244, 94, 1032, 687), 65)

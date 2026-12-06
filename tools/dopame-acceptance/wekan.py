@@ -242,8 +242,8 @@ def board_window(screen, board):
     return main, companion
 
 
-def wait_for_board_window(screen, window, board, companion):
-    deadline = time.monotonic() + 65
+def wait_for_board_window(screen, window, board, companion, timeout=65):
+    deadline = time.monotonic() + timeout
     label = r"Main Window|主\s*窗\s*口" if companion else r"New Window|新\s*窗\s*口"
     while time.monotonic() < deadline:
         marked = screen.find(label, (850, 80, 1170, 142))
@@ -264,9 +264,22 @@ def focus_board_window(screen, target, board, from_companion):
     action = screen.find(label, (860, 81, 1150, 126))
     if action:
         screen.press(*action)
-    else:
-        screen.key("alt-tab")
-    wait_for_board_window(screen, target, board, companion=not from_companion)
+        try:
+            wait_for_board_window(screen, target, board, companion=not from_companion, timeout=5)
+            return
+        except AssertionError:
+            pass
+    if from_companion:
+        main_caption = screen.find(r"^WeKan$", (12, 35, 1268, 78))
+        if main_caption:
+            screen.press(*main_caption)
+            try:
+                wait_for_board_window(screen, target, board, companion=False, timeout=5)
+                return
+            except AssertionError:
+                pass
+    screen.key("alt-tab")
+    wait_for_board_window(screen, target, board, companion=not from_companion, timeout=18)
 
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):
@@ -532,12 +545,10 @@ def round_board(screen, board, suffix):
     add_list(screen, done)
     add_card(screen, done, control)
     main, companion = board_window(screen, board)
-    focus_board_window(screen, main, board, from_companion=True)
     add_card(screen, todo, review)
-    focus_board_window(screen, companion, board, from_companion=False)
-    screen.wait_for(card_name(review), column_region(screen, todo), 45)
-    screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
     focus_board_window(screen, main, board, from_companion=True)
+    screen.wait_for(card_name(review), column_region(screen, todo), 45)
+    screen.snapshot(f"wekan-{suffix.lower()}-main-window-new-card")
     start = screen.wait_for(card_name(review), column_region(screen, todo))
     x, y = screen.wait_for(card_name(control), column_region(screen, done))
     screen.drag(start, (x, y + 32))

@@ -37,6 +37,8 @@ document.querySelector('#results').textContent = `${JSON.stringify(state, null, 
 
 const { default: native } = await import('acde:window')
 const { open } = await import('acde:open')
+const { fs: files } = await import('acde:fs')
+const sharedDirectory = 'window-probe-shared'
 const wait = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds))
 const report = async data => {
   const response = await fetch('/window-report', {
@@ -52,6 +54,9 @@ try {
     void report({ gate: 'message', value: event.data })
   }
 } catch {}
+window.addEventListener('storage', event => {
+  if (event.key === 'native-window-probe-message') void report({ gate: 'storage-event', value: event.newValue })
+})
 
 let reportedMode
 async function child(mode, owner) {
@@ -60,6 +65,8 @@ async function child(mode, owner) {
   await report({ gate: 'child', mode, owner, broadcast: !!bus })
   bus?.postMessage({ mode, from: native.id })
   if (native.id !== owner) {
+    localStorage.setItem('native-window-probe-message', mode + ':' + native.id)
+    await files.writeFile('private', sharedDirectory + '/' + mode + '.txt', '' + native.id).catch(() => {})
     await wait(1500)
     await native.close()
   }
@@ -72,6 +79,12 @@ if (query.has('child')) void child(query.get('child'), Number(query.get('owner')
 
 document.querySelector('#windows').onclick = async () => {
   await report({ gate: 'primary', broadcast: !!bus })
+  await files.mkdir('private', sharedDirectory, { recursive: true }).catch(() => {})
+  if (files.watch) {
+    await files.watch('private', sharedDirectory, event => {
+      void report({ gate: 'filesystem-watch', names: event.changes.map(item => item.path) })
+    }).catch(error => report({ gate: 'watch-error', error: String(error) }))
+  }
   const size = [850, 670]
   for (const [mode, flags] of [
     ['native-parent-forced', { newWindow: true, parent: native.id }],
@@ -84,6 +97,8 @@ document.querySelector('#windows').onclick = async () => {
       await report({ gate: 'opened', mode, windowOpened: opened.window, instance: opened.instance })
     } catch (error) { await report({ gate: 'error', mode, error: String(error) }) }
     await wait(5000)
+    const response = await files.readText('private', sharedDirectory + '/' + mode + '.txt').catch(() => null)
+    await report({ gate: 'filesystem-read', mode, writer: response?.text ?? null })
   }
   try {
     const result = window.open('/?child=standard-popup&owner=' + native.id, '_blank', 'popup,width=850,height=670')

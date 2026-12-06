@@ -21,7 +21,8 @@ def storage_probe(screen):
 
 def native_window_probe(screen):
     screen.wait_for(r"PROBE\s+COMPLETE", (244, 94, 1032, 687), 65)
-    screen.click_text(r"Compare native windows")
+    button = screen.find(r"NATIVE WINDOW TEST", (263, 479, 570, 543))
+    screen.press(*(button or (400, 504)))
     screen.wait_for(r"NATIVE\s+WINDOW\s+PROBE\s+FINISHED", timeout=90)
     screen.snapshot("native-window-probe")
 
@@ -30,7 +31,7 @@ def main():
     app = sys.argv[1]
     screen = Screen()
     if app == "probe":
-        if len(sys.argv) > 2 and sys.argv[2] == "windows":
+        if len(sys.argv) > 2 and sys.argv[2].startswith("windows"):
             native_window_probe(screen)
         else:
             storage_probe(screen)

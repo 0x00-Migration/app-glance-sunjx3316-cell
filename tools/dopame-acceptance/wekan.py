@@ -259,27 +259,33 @@ def wait_for_board_window(screen, window, board, companion, timeout=65):
     screen.wait_for(board_title(board), BOARD_TITLE, 45)
 
 
-def focus_board_window(screen, target, board, from_companion):
-    label = r"^Main Window$|主\s*窗\s*口" if from_companion else r"^New Window$|新\s*窗\s*口"
-    action = screen.find(label, (860, 81, 1150, 126))
+def focus_main_window(screen, target, board):
+    action = screen.find(r"Main Window|主\s*窗\s*口", (850, 78, 1170, 142))
     if action:
         screen.press(*action)
         try:
-            wait_for_board_window(screen, target, board, companion=not from_companion, timeout=5)
+            wait_for_board_window(screen, target, board, companion=False, timeout=5)
             return
         except AssertionError:
             pass
-    if from_companion:
-        main_caption = screen.find(r"^WeKan$", (12, 35, 1268, 78))
-        if main_caption:
-            screen.press(*main_caption)
-            try:
-                wait_for_board_window(screen, target, board, companion=False, timeout=5)
-                return
-            except AssertionError:
-                pass
+    # The actual native yellow frame button returns to the other open
+    # application window without reloading either board document.
+    caption = screen.find(r"WeKan\s*[-–]\s*(?:Board Window|看\s*板\s*窗\s*口)", (0, 35, 1280, 120))
+    if caption:
+        from PIL import Image
+        with Image.open(screen.last_screen) as frame:
+            pixels = frame.convert("RGB").load()
+            for y in range(caption[1] - 10, caption[1] + 11):
+                for x in range(max(0, 2 * caption[0] - 1280), caption[0] - 40):
+                    r, g, b = pixels[x, y]
+                    ry, gy, by = pixels[x + 20, y]
+                    rg, gg, bg = pixels[x + 40, y]
+                    if r > 200 and r - g > 65 and r - b > 65 and ry > 190 and gy > 130 and by < 150 and gg > rg + 35 and gg > bg + 35:
+                        screen.press(x + 20, y)
+                        wait_for_board_window(screen, target, board, companion=False, timeout=18)
+                        return
     screen.key("alt-tab")
-    wait_for_board_window(screen, target, board, companion=not from_companion, timeout=18)
+    wait_for_board_window(screen, target, board, companion=False, timeout=18)
 
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):
@@ -546,17 +552,20 @@ def round_board(screen, board, suffix):
     add_card(screen, done, control)
     main, companion = board_window(screen, board)
     add_card(screen, todo, review)
-    focus_board_window(screen, main, board, from_companion=True)
-    screen.wait_for(card_name(review), column_region(screen, todo), 45)
-    screen.snapshot(f"wekan-{suffix.lower()}-main-window-new-card")
+    screen.snapshot(f"wekan-{suffix.lower()}-second-window-new-card")
     start = screen.wait_for(card_name(review), column_region(screen, todo))
     x, y = screen.wait_for(card_name(control), column_region(screen, done))
     screen.drag(start, (x, y + 32))
-    focus_board_window(screen, companion, board, from_companion=False)
+    screen.wait_for(card_name(review), column_region(screen, done), 45)
+    screen.snapshot(f"wekan-{suffix.lower()}-second-window-moved-card")
+    focus_main_window(screen, main, board)
+    if screen.app_windows("WeKan") != {main, companion}:
+        raise AssertionError("Both native windows must remain open when reading synchronized cards.")
     screen.wait_for(card_name(review), column_region(screen, done), 45)
     if screen.find(card_name(review), column_region(screen, todo)):
-        raise AssertionError("The second window still shows the moved card in the source column.")
-    screen.snapshot(f"wekan-{suffix.lower()}-second-window-moved-card")
+        raise AssertionError("The main window still shows the moved card in the source column.")
+    screen.snapshot(f"wekan-{suffix.lower()}-main-window-synchronized")
+    print("PASS WeKan live native card creation and movement without refreshing either window", flush=True)
     try:
         check_details(screen, review, suffix, authoring=True)
     except Exception:

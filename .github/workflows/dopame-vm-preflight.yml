@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -127,13 +127,13 @@ jobs:
         id: reviewed-package
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
-          key: dopame-1203-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit }}
+          key: dopame-1203-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || github.sha }}
       - name: Build the reviewed application package
         if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
         run: |
           if [[ "$TEST_APP" == probe ]]; then
-            cd tools/dopame-acceptance/probe
+            cd tools/dopame-acceptance/storage-probe
           else
             cd candidate
             bun install --frozen-lockfile
@@ -166,7 +166,7 @@ jobs:
         shell: bash
         run: |
           {
-            git -C candidate rev-parse HEAD
+            if [[ "$TEST_APP" == probe ]]; then git rev-parse HEAD; else git -C candidate rev-parse HEAD; fi
             acdev --version | grep -F '1.2.3'
             sha256sum "$RUNNER_TEMP/application-package.tar.gz"
             printf '%s  %s\n' "$DOPAME_ISO_SHA256" "$DOPAME_ISO"
@@ -232,6 +232,10 @@ jobs:
           runuser -u tester -- test -w /home/tester/.local/share/acde
           runuser -u tester -- tar -xzf /tmp/application-package.tar.gz -C "$target"
           test -s "$target/package.json"'
+      - name: Create the documented backend data directory in the comparison guest
+        if: matrix.app == 'probe' && matrix.pass == 'seeded'
+        shell: bash
+        run: acdev vm run -- 'runuser -u tester -- mkdir -p -m 700 /home/tester/.local/share/acde/apps/probe'
       - name: Log in through the guest's normal graphical greeter
         timeout-minutes: 6
         shell: bash
@@ -267,7 +271,7 @@ jobs:
         shell: bash
         run: |
           case "$TEST_APP" in
-            probe) app_title='November Probe' ;;
+            probe) app_title='Probe' ;;
             puter) app_title=Puter ;;
             wekan) app_title=WeKan ;;
             glance) app_title=Glance ;;
@@ -339,6 +343,13 @@ jobs:
             fi
             exit 1
           fi
+      - name: Compare frontend and backend persistence after an ordinary full close
+        if: matrix.app == 'probe'
+        shell: bash
+        run: |
+          /usr/bin/python3 tools/dopame-acceptance/run.py probe
+          timeout 25 acdev vm run -- 'journalctl -b --no-pager -o cat | grep -F "STORAGE PROBE"' |
+            tee "$VM_EVIDENCE/storage-probe.log"
       - name: Capture the installed app's routing and backend diagnostics
         if: failure()
         shell: bash

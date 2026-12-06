@@ -1,0 +1,11 @@
+{
+  "type": "app",
+  "id": "probe",
+  "label": "Probe",
+  "icon": "computer",
+  "entry": "index.html",
+  "framework": "none",
+  "public": "web",
+  "backend": { "entry": "server.mjs", "port": 4193 },
+  "capabilities": { "fs": true }
+}

@@ -119,7 +119,7 @@ jobs:
         id: glance-source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: b9b4df79cd9982cbf04e9348e422ca1e10f56ee9
+          ref: 83714285f659f065e0b78d7c57b0e0031a21ed58
           path: candidate
           persist-credentials: false
       - name: Restore the reviewed package built with acdev 1.2.3

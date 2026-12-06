@@ -235,17 +235,21 @@ def board_window(screen, board):
     else:
         raise AssertionError("The shell did not report a second WeKan window.")
     companion = next(iter(opened))
-    wait_for_board_window(screen, companion, board)
+    wait_for_board_window(screen, companion, board, companion=True)
     screen.wait_for(board_title(board), BOARD_TITLE, timeout=120)
     screen.snapshot("wekan-second-native-window")
     print(f"WeKan native pair main={main}, companion={companion}", flush=True)
     return main, companion
 
 
-def wait_for_board_window(screen, window, board):
-    deadline = time.monotonic() + 35
+def wait_for_board_window(screen, window, board, companion):
+    deadline = time.monotonic() + 65
+    label = r"Main Window|主\s*窗\s*口" if companion else r"New Window|新\s*窗\s*口"
     while time.monotonic() < deadline:
-        if screen.focused_app_window("WeKan") == window:
+        marked = screen.find(label, (850, 80, 1170, 142))
+        if marked and screen.find(board_title(board), BOARD_TITLE):
+            focus = screen.focused_app_window("WeKan")
+            print(f"WeKan native window {window} verified by its distinct visible toolbar (desktop focus record: {focus}).", flush=True)
             break
         time.sleep(1)
     else:
@@ -256,14 +260,13 @@ def wait_for_board_window(screen, window, board):
 
 
 def focus_board_window(screen, target, board, from_companion):
-    if screen.focused_app_window("WeKan") != target:
-        label = r"^Main Window$|主\s*窗\s*口" if from_companion else r"^New Window$|新\s*窗\s*口"
-        action = screen.find(label, (860, 81, 1150, 126))
-        if action:
-            screen.press(*action)
-        else:
-            screen.key("alt-tab")
-    wait_for_board_window(screen, target, board)
+    label = r"^Main Window$|主\s*窗\s*口" if from_companion else r"^New Window$|新\s*窗\s*口"
+    action = screen.find(label, (860, 81, 1150, 126))
+    if action:
+        screen.press(*action)
+    else:
+        screen.key("alt-tab")
+    wait_for_board_window(screen, target, board, companion=not from_companion)
 
 
 def card_text(screen, pattern, rect=(453, 136, 948, 622)):

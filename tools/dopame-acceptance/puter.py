@@ -361,14 +361,15 @@ def verify_first_round_readback(screen):
     print("PASS Puter independent restart: original account, directory and modified first-round file", flush=True)
 
 
-def run(screen):
+def run(screen, rounds=2):
     username = "reviewerleaf"
     alternate = "reviewerstory"
     password = TEST_PASSWORD
     first = ("EVIDENCE-A", "SOURCE-A.txt", "KEPT-A.txt", "TRASH-A.txt", "PERSISTED ALPHA")
     second = ("EVIDENCE-B", "SOURCE-B.txt", "KEPT-B.txt", "TRASH-B.txt", "PERSISTED BRAVO")
     source = "\ufeffORIGINAL UTF8\r\n本机验收\r\n".encode("utf-8")
-    fixtures = {name: source for row in (first, second) for name in row[1:3]}
+    scenarios = (first, second)[:rounds]
+    fixtures = {name: source for row in scenarios for name in row[1:3]}
     seed_inputs(screen, fixtures)
 
     try:
@@ -378,7 +379,7 @@ def run(screen):
         log_in(screen, username, password, "round-1")
         files(screen, username)
 
-        for number, (folder, original, kept, trashed, marker) in enumerate((first, second), 1):
+        for number, (folder, original, kept, trashed, marker) in enumerate(scenarios, 1):
             label = f"round-{number}"
             if number == 2:
                 log_out(screen, username)
@@ -413,4 +414,4 @@ def run(screen):
         screen.snapshot("puter-acceptance-failed")
         raise
 
-    screen.snapshot("puter-two-rounds-evidence")
+    screen.snapshot("puter-two-rounds-evidence" if rounds == 2 else "puter-one-round-evidence")

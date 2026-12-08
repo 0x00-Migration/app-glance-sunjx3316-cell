@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -111,7 +111,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: c6fd54e60d95ad5d65378344343a3b8ce941e1e7
+          ref: 720885844c4a770a68cf0c1cdba97d5af0b5ea90
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission
@@ -337,7 +337,7 @@ jobs:
         run: |
           test -f "$VM_EVIDENCE/startup-passed"
           app_args=("$TEST_APP")
-          if [[ "$TEST_APP" == wekan && -n "$WEKAN_GUEST_ROUND" ]]; then
+          if [[ "$WEKAN_GUEST_ROUND" != both ]]; then
             app_args+=("$WEKAN_GUEST_ROUND")
           fi
           if ! /usr/bin/python3 tools/dopame-acceptance/run.py "${app_args[@]}"; then

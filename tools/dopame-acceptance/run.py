@@ -38,8 +38,12 @@ def main():
         return
     tests = {"glance": glance, "puter": puter, "wekan": wekan}
     try:
-        if app == "wekan" and len(sys.argv) > 2:
-            wekan.run_on_fresh_guest(screen, int(sys.argv[2]))
+        if len(sys.argv) > 2:
+            rounds = int(sys.argv[2])
+            if app == "wekan":
+                wekan.run_on_fresh_guest(screen, rounds)
+            else:
+                tests[app].run(screen, rounds=rounds)
         else:
             tests[app].run(screen)
     except Exception:

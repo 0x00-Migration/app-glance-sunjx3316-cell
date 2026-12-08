@@ -159,7 +159,7 @@ def readback(screen, round_number, titles):
     screen.snapshot(f"glance-round-{round_number}-settings-after-reopen")
 
 
-def run(screen):
+def run(screen, rounds=2):
     visible(screen, HOME_MARK, DASHBOARD, 85)
     screen.snapshot("glance-initial-home")
     open_editor(screen)
@@ -171,7 +171,10 @@ def run(screen):
     home(screen, (FIRST,))
     feed(screen)
     readback(screen, 1, (FIRST,))
-    print("PASS Glance guest round 1/2: saved the built-in RSS and bookmark, and recovered both after fully closing", flush=True)
+    print(f"PASS Glance guest round 1/{rounds}: saved the built-in RSS and bookmark, and recovered both after fully closing", flush=True)
+
+    if rounds == 1:
+        return
 
     screen.press(*visible(screen, r"删\s*除", RSS_FORM))
     visible(screen, r"还\s*没\s*有\s*RSS\s*订\s*阅", RSS_FORM)

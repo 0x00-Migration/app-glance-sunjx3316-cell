@@ -295,7 +295,7 @@ class Screen:
                         return center, y + 7
         return None
 
-    def wait_for_cover(self, source, rect, timeout=45):
+    def wait_for_cover(self, source, rect, timeout=45, *, optional=False):
         """The fixture contains three pale blue rectangles separated by dark blue."""
         from PIL import Image
 
@@ -318,8 +318,10 @@ class Screen:
                             start = index
                     for i in range(len(runs) - 4):
                         if runs[i:i + 5] == [light, dark, light, dark, light]:
-                            return
+                            return True
             time.sleep(1)
+        if optional:
+            return False
         self.snapshot("attachment-cover-missing")
         raise AssertionError("The three-column PNG fixture never rendered in the actual window")
 

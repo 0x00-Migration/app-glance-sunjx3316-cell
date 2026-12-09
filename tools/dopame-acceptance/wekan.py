@@ -466,10 +466,22 @@ def attach_image(screen, suffix):
     screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
     started = time.monotonic()
     try:
-        card_text(screen, text(filename))
-        screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
+        verify_attachment(screen, filename)
     finally:
         print(f"WeKan upload and preview, {filename}: {time.monotonic() - started:.1f}s", flush=True)
+
+
+def verify_attachment(screen, filename):
+    _, y = card_text(screen, text(filename))
+    fixture = Path("candidate/scripts/fixtures/board-proof.png")
+    if screen.wait_for_cover(fixture, CARD_PANEL, timeout=8, optional=True):
+        return
+    # The compact attachment tile shows an extension badge. Opening that same
+    # card attachment must still render the three blue columns.
+    screen.press(479, y + 12)
+    screen.wait_for_cover(fixture, APP)
+    screen.snapshot("wekan-preview-" + Path(filename).stem)
+    screen.key("Escape")
 
 
 def author_card_details(screen, card, suffix):
@@ -538,9 +550,8 @@ def check_details(screen, card, suffix, authoring):
     card_text(screen, text(checklist))
     verify_comment(screen, comment)
     screen.snapshot(f"wekan-{suffix.lower()}-comment-after-reopen")
-    card_text(screen, text(filename))
+    verify_attachment(screen, filename)
     screen.snapshot(f"wekan-{suffix.lower()}-details-reopened")
-    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-reopened")
     close_card_details(screen, card)
 

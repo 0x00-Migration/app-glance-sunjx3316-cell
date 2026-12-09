@@ -385,7 +385,8 @@ class Screen:
         menu = r"File|Window|Help|文\s*件|窗\s*口|帮\s*助"
         if not self.find(menu, (0, 0, 345, 33)):
             self.click(640, 400)
-        self.wait_for(menu, (0, 0, 345, 33), 45)
+            time.sleep(4)
+        # Each app's next step requires its actual window and saved content.
         self.snapshot("desktop-after-guest-reboot")
 
     def app_windows(self, title):

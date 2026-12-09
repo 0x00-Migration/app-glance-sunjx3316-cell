@@ -125,7 +125,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: 05ba45e7cfeafbfba1a44f5e0bf8cf7dfad9f4fe
+          ref: d382189fdcd5a909d189c48a2b0e5e06e5864a94
           path: candidate
           submodules: true
           persist-credentials: false
@@ -401,6 +401,9 @@ jobs:
           if [[ "$CHECK_WEKAN_ACTIONS" == true ]]; then
             app_args+=(--wekan-actions-only)
           fi
+          if [[ "$CHECK_PUTER_ACTIONS" == true ]]; then
+            app_args+=(--puter-actions)
+          fi
           if ! /usr/bin/python3 tools/dopame-acceptance/run.py "${app_args[@]}"; then
             if [[ -f "$VM_EVIDENCE/functional-check-failed.txt" ]]; then
               cat "$VM_EVIDENCE/functional-check-failed.txt"
@@ -410,6 +413,7 @@ jobs:
         env:
           CHECK_GUEST_REBOOT: ${{ (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[reboot-check]')) }}
           CHECK_WEKAN_ACTIONS: ${{ contains(github.event.head_commit.message || '', '[wekan-actions]') }}
+          CHECK_PUTER_ACTIONS: ${{ contains(github.event.head_commit.message || '', '[puter-actions]') }}
       - name: Compare frontend and backend persistence after an ordinary full close
         if: matrix.app == 'probe'
         shell: bash

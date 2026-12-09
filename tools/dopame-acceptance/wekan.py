@@ -191,13 +191,13 @@ def add_list(screen, name):
     if confirm is None:
         raise AssertionError("The original list form did not display its Save button")
     screen.press(*confirm)
+    time.sleep(1)
+    if remaining_form := screen.filled_button(actions, PRIMARY_BUTTON):
+        # Close the empty composer so it does not shift the saved heading out
+        # of the normal two-column layout.
+        screen.press(remaining_form[0] + 77, remaining_form[1])
     screen.wait_for(text(name), (8, 238, 1270, 268), 32)
     screen.snapshot("wekan-list-submitted-" + label)
-    if remaining_form := screen.filled_button(actions, PRIMARY_BUTTON):
-        # The original composer can remain open after saving a valid list.
-        # Its X is on the same action row, immediately to the right of Save.
-        screen.press(remaining_form[0] + 88, remaining_form[1] + 13)
-        screen.wait_for(text(name), (8, 238, 1270, 268), 30)
     screen.snapshot("wekan-list-created-" + label)
 
 
@@ -442,6 +442,8 @@ def attach_image(screen, suffix):
     heading = r"Attachments|附\s*件"
     heading_area = (470, 88, 630, 564)
     computer = r"Computer|本\s*机|电\s*脑|从\s*设\s*备"
+    attachment_source = r"Attachment Source|Attach from|附\s*件\s*来\s*源"
+    menu_rect = (438, 86, 1140, 705)
     _, y = card_text(screen, heading, heading_area)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-location")
     for _ in range(4):
@@ -449,12 +451,16 @@ def attach_image(screen, suffix):
         plus = screen.gray_plus((454, y + 18, 487, y + 66))
         screen.press(*(plus or (470, y + 42)))
         time.sleep(0.7)
-        if choice := screen.find(computer, (438, 86, 1140, 705)):
+        if choice := screen.find(computer, menu_rect):
+            break
+        if source := screen.find(attachment_source, menu_rect):
+            # The local file choice is the first row of the original menu.
+            choice = (source[0] + 15, source[1] + 55)
             break
         if position := screen.find(heading, heading_area):
             _, y = position
     else:
-        choice = screen.wait_for(computer, (438, 86, 1140, 705), timeout=10)
+        choice = screen.wait_for(computer, menu_rect, timeout=10)
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
     screen.press(*choice)
     screen.choose_download(filename, ("proof-first.png", "proof-second.png"))

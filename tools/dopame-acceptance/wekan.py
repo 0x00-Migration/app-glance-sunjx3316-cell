@@ -453,8 +453,12 @@ def attach_image(screen, suffix):
     screen.snapshot(f"wekan-{suffix.lower()}-attachment-menu")
     screen.press(*choice)
     screen.choose_download(filename, ("proof-first.png", "proof-second.png"))
-    card_text(screen, text(filename))
-    screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
+    started = time.monotonic()
+    try:
+        card_text(screen, text(filename))
+        screen.wait_for_cover(Path("candidate/scripts/fixtures/board-proof.png"), CARD_PANEL)
+    finally:
+        print(f"WeKan upload and preview, {filename}: {time.monotonic() - started:.1f}s", flush=True)
 
 
 def author_card_details(screen, card, suffix):
@@ -693,6 +697,21 @@ def verify_first_round_readback(screen):
     print("PASS WeKan independent restart: original named board and the lists verified during its creation", flush=True)
 
 
+def record_upload_connections(screen, phase):
+    try:
+        summary = screen.guest_command(
+            r"""journalctl -b --no-pager -o cat | awk '
+            /\/sockjs\// && /Connector has been disconnected/ { polling++ }
+            /Connector has been disconnected/ { disconnected++ }
+            END { printf "Connector failures: %d total, %d on SockJS\n", disconnected, polling }'"""
+        ).strip()
+    except Exception as error:
+        print(f"WeKan journal summary unavailable: {error}", flush=True)
+        return
+    (screen.evidence / f"wekan-connector-{phase}.txt").write_text(summary + "\n", encoding="utf-8")
+    print(f"WeKan journal {phase}: {summary}", flush=True)
+
+
 def run(screen):
     register(screen, PRIMARY)
     create_board(screen, BOARD)
@@ -700,6 +719,7 @@ def run(screen):
     first = (BOARD, "First", set_board_color(screen))
     reopen(screen, [first])
     print("PASS WeKan guest round 1/2: visible core, live windows, and data and settings after close/reopen", flush=True)
+    record_upload_connections(screen, "round-1")
     go_to_boards(screen)
     logout(screen, PRIMARY)
     login(screen, PRIMARY)
@@ -715,6 +735,7 @@ def run(screen):
     second = (SECOND_BOARD, "Second", set_board_color(screen))
     reopen(screen, [second, first])
     print("PASS WeKan guest round 2/2: visible core, live windows, and both boards after close/reopen", flush=True)
+    return [second, first]
 
 
 def run_on_fresh_guest(screen, round_number):

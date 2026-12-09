@@ -55,14 +55,16 @@ def main():
                     )
                 tests[app].run(screen, **arguments)
                 reboot_state = rounds
-            if "--reboot" in sys.argv:
-                screen.reboot_guest()
-                tests[app].verify_after_guest_reboot(screen, reboot_state)
-                if "--puter-actions" in sys.argv:
-                    manager.puter_actions(screen, reboot_state)
-                manager.verify(screen, app, reboot_state)
         else:
-            tests[app].run(screen)
+            reboot_state = tests[app].run(screen)
+        if "--reboot" in sys.argv:
+            if app == "wekan":
+                wekan.record_upload_connections(screen, "before-reboot")
+            screen.reboot_guest()
+            tests[app].verify_after_guest_reboot(screen, reboot_state)
+            if "--puter-actions" in sys.argv:
+                manager.puter_actions(screen, reboot_state)
+            manager.verify(screen, app, reboot_state)
     except Exception:
         screen.snapshot("functional-check-failed")
         try:

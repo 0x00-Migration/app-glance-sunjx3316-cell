@@ -25,8 +25,8 @@ jobs:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
       WEKAN_GUEST_ROUND: ${{ matrix.pass }}
-      DOPAME_ISO: dopameos-20261205T020004Z-x86_64.iso
-      DOPAME_ISO_SHA256: 85586ed0d6c165a14d9c49904a3269fc650595114ca64f2f0253748a5afc0c88
+      DOPAME_ISO: dopameos-20261209-1-x86_64.iso
+      DOPAME_ISO_SHA256: 17a594ddab2318d4df192a2ded8b3ed22e84da39a2b4a850d9cee9d8f6f517ca
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -203,7 +203,7 @@ jobs:
         id: base-image
         with:
           path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1205-85586ed0-acdev-1.2.3-ces.10-qemu-24.04-v1
+          key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Verify and prepare the repaired December 5 ISO
         if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 14
@@ -241,7 +241,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1205-85586ed0-acdev-1.2.3-ces.10-qemu-24.04-v1
+          key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash
@@ -455,7 +455,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: december-05-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
+          name: december-09-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

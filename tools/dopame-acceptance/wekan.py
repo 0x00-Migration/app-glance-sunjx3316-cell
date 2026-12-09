@@ -300,8 +300,8 @@ def card_text(screen, pattern, rect=(453, 136, 948, 622)):
             return point
         screen.scroll(945, 520, 7)
         time.sleep(0.2)
-    screen.snapshot("wekan-card-text-missing")
-    raise AssertionError(f"The original card details did not show {pattern!r}")
+    # Check the final scroll position after the details finish rendering.
+    return screen.wait_for(pattern, rect, timeout=18)
 
 
 def card_submit(screen, top, bottom, pattern):

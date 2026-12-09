@@ -256,6 +256,8 @@ def type_at_text_end(screen, text, editor):
     screen.key("ctrl-end")
     screen.key("Return")
     screen.type(text)
+    # Keep the caret away from the new text while reading the editor.
+    screen.press(editor[2] - 100, editor[1] + 68)
     screen.wait_for(re.escape(text), editor)
 
 

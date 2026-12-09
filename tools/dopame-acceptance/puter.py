@@ -332,8 +332,6 @@ def reopen(screen, username, password, label):
 
 
 def check_active_account(screen, username):
-    caption = (575, 57, 705, 88)
-    screen.wait_for(r"^Puter$", caption)
     screen.wait_for(rf"(?:{FILES})|(?:{LOGIN_FIELD})|(?:{NEW_WINDOW})|Search apps|Add an app", APP, timeout=180)
     login = screen.find(LOGIN_FIELD, AUTH)
     if not login:

@@ -124,10 +124,10 @@ def login(screen, account):
 
 
 def logout(screen, account):
-    account_area = (1155, 66, 1280, 122)
-    screen.wait_for(text(account), account_area, timeout=12)
-    # The registered user's avatar is the actual menu button on this toolbar.
-    screen.press(1175, 95)
+    account_area = (1100, 66, 1280, 170)
+    # The member button wraps onto a second row when the board adds controls.
+    x, y = screen.wait_for(text(account), account_area, timeout=12)
+    screen.press(x, y)
     screen.wait_for(r"^Member Settings$|成\s*员\s*设\s*置|显\s*示\s*我\s*的\s*依\s*赖\s*关\s*系", timeout=18)
     # Focus the menu's content before using its vertical scroll area. The
     # single-session action is below the account and board navigation links.
@@ -151,8 +151,9 @@ def logout(screen, account):
 
 
 def go_to_boards(screen):
-    # The leftmost toolbar control is the original board overview link.
-    screen.click(30, 91)
+    # The original board overview link stays on the row with the board title.
+    _, y = screen.wait_for(rf"{board_title(BOARD)}|{board_title(SECOND_BOARD)}", BOARD_TITLE, timeout=12)
+    screen.press(30, y)
     screen.wait_for(ADD_BOARD, APP, 120)
 
 

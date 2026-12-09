@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -398,6 +398,9 @@ jobs:
           if [[ "$CHECK_GUEST_REBOOT" == true ]]; then
             app_args+=(--reboot)
           fi
+          if [[ "$CHECK_WEKAN_ACTIONS" == true ]]; then
+            app_args+=(--wekan-actions-only)
+          fi
           if ! /usr/bin/python3 tools/dopame-acceptance/run.py "${app_args[@]}"; then
             if [[ -f "$VM_EVIDENCE/functional-check-failed.txt" ]]; then
               cat "$VM_EVIDENCE/functional-check-failed.txt"
@@ -406,6 +409,7 @@ jobs:
           fi
         env:
           CHECK_GUEST_REBOOT: ${{ (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[reboot-check]')) }}
+          CHECK_WEKAN_ACTIONS: ${{ contains(github.event.head_commit.message || '', '[wekan-actions]') }}
       - name: Compare frontend and backend persistence after an ordinary full close
         if: matrix.app == 'probe'
         shell: bash

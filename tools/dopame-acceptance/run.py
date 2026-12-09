@@ -29,7 +29,7 @@ def native_window_probe(screen):
 
 
 def main():
-    arguments = [arg for arg in sys.argv[1:] if arg != "--reboot"]
+    arguments = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     app = arguments[0]
     screen = Screen()
     if app == "probe":
@@ -40,6 +40,9 @@ def main():
         return
     tests = {"glance": glance, "puter": puter, "wekan": wekan}
     try:
+        if "--wekan-actions-only" in sys.argv:
+            manager.run_wekan_actions_on_fresh_guest(screen)
+            return
         if len(arguments) > 1:
             rounds = int(arguments[1])
             if app == "wekan":

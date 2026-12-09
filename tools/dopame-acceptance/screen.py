@@ -382,11 +382,21 @@ class Screen:
                 continue
             self._input("move", 610, 478, "click", 1, "type", os.environ["ACDEV_VM_PASSWORD"], "key", "enter")
             time.sleep(18)
-        menu = r"File|Window|Help|文\s*件|窗\s*口|帮\s*助"
-        if not self.find(menu, (0, 0, 345, 33)):
-            self.click(640, 400)
-            time.sleep(4)
-        # Each app's next step requires its actual window and saved content.
+        # A session can exist while the compositor is still drawing a black
+        # frame or its splash screen. The desktop Dock verifies that the
+        # launcher is ready before the next step tries to open an app.
+        from PIL import Image
+
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            self._capture(self.last_screen)
+            with Image.open(self.last_screen) as frame:
+                dock = frame.convert("RGB").crop((290, 720, 990, 795))
+                if sum(max(pixel) - min(pixel) >= 70 for pixel in dock.getdata()) >= 500:
+                    break
+            time.sleep(2)
+        else:
+            raise AssertionError("The guest desktop Dock did not appear after login")
         self.snapshot("desktop-after-guest-reboot")
 
     def app_windows(self, title):

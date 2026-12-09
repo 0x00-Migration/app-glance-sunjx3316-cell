@@ -48,7 +48,6 @@ def main():
                 tests[app].run(screen, rounds=rounds)
                 reboot_state = rounds
             if "--reboot" in sys.argv:
-                screen.close_app({"glance": "Glance", "puter": "Puter", "wekan": "WeKan"}[app])
                 screen.reboot_guest()
                 tests[app].verify_after_guest_reboot(screen, reboot_state)
                 manager.verify(screen, app, reboot_state)

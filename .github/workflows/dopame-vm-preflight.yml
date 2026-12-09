@@ -4,6 +4,11 @@ on:
   push:
     branches: [codex/dopame-1203-acceptance]
   workflow_dispatch:
+    inputs:
+      repeat-and-reboot:
+        description: Run the full core workflow twice and check data after a guest reboot
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -15,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON((inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -130,7 +135,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: 35cfb689e2a4cd7fa3bf51886304d0bc58769a2f
+          ref: 910b6e27390819e4e7c0f94ae562c45d19b18d24
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission
@@ -367,7 +372,7 @@ jobs:
           runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-first.png
           runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-second.png'
       - name: Record the installed application's sandbox memory limit
-        if: contains(github.event.head_commit.message || '', '[reboot-check]')
+        if: (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[reboot-check]'))
         shell: bash
         run: |
           acdev vm run -- 'set -e
@@ -400,7 +405,7 @@ jobs:
             exit 1
           fi
         env:
-          CHECK_GUEST_REBOOT: ${{ contains(github.event.head_commit.message || '', '[reboot-check]') }}
+          CHECK_GUEST_REBOOT: ${{ (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[reboot-check]')) }}
       - name: Compare frontend and backend persistence after an ordinary full close
         if: matrix.app == 'probe'
         shell: bash

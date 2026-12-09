@@ -385,7 +385,7 @@ def verify_after_guest_reboot(screen, rounds):
     print(f"PASS Puter guest reboot: settings and files persisted, signed-in session retained: {retained_login}", flush=True)
 
 
-def run(screen, rounds=2):
+def run(screen, rounds=2, on_signed_in=None):
     username = "reviewerleaf"
     alternate = "reviewerstory"
     password = TEST_PASSWORD
@@ -402,6 +402,8 @@ def run(screen, rounds=2):
         log_out(screen, username)
         log_in(screen, username, password, "round-1")
         files(screen, username)
+        if on_signed_in is not None:
+            on_signed_in()
 
         for number, (folder, original, kept, trashed, marker) in enumerate(scenarios, 1):
             label = f"round-{number}"

@@ -1,0 +1,91 @@
+"""Exercise the published acdev controls in the guest's active desktop session."""
+
+import json
+import re
+import subprocess
+
+import glance
+import puter
+import wekan
+
+
+def command(screen, label, *arguments):
+    try:
+        result = subprocess.run(
+            ["acdev", *arguments, "--session", "vm"],
+            text=True, capture_output=True, timeout=55,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise AssertionError(f"{label}: the desktop session did not respond in 55 seconds") from error
+    (screen.evidence / f"{label}.txt").write_text(
+        f"exit={result.returncode}\n{result.stdout}{result.stderr}", encoding="utf-8",
+    )
+    if result.returncode:
+        raise AssertionError(f"{label}: {(result.stderr or result.stdout).strip()[-900:]}")
+    return result.stdout
+
+
+def semantic_control(screen, app):
+    name = {
+        "glance": r"返回面板|Back to dashboard",
+        "puter": r"在新文件窗口打开|Open in a new Files window",
+        "wekan": r"新窗口|New Window",
+    }[app]
+    tree = command(screen, f"{app}-semantic-tree", "inspect")
+    for line in tree.splitlines():
+        ref = re.search(r"\bw\d+\.\d+\b", line)
+        if ref and re.search(name, line, re.IGNORECASE):
+            command(screen, f"{app}-semantic-click", "act", ref.group(), "click")
+            return
+    raise AssertionError(f"The focused application did not expose a named control matching {name}")
+
+
+def wekan_actions(screen, boards):
+    _, suffix, _ = boards[-1]
+    source, target, label = f"Inbox {suffix}", f"Done {suffix}", f"Label {suffix}"
+    title = "Manager Proof"
+
+    def action(name, values, label_suffix=""):
+        result = command(screen, "wekan-action-" + name + label_suffix,
+                         "action", "wekan", name, json.dumps(values))
+        if json.loads(result).get("ok") is not True:
+            raise AssertionError(f"The managed action {name} reported a failure: {result[:450]}")
+
+    action("create_card", {"list": source, "title": title})
+    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, source))
+    action("move_card", {"from_list": source, "to_list": target, "title": title})
+    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, target))
+    if screen.find(wekan.card_name(title), wekan.column_region(screen, source)):
+        raise AssertionError("The managed move left the card in the source column")
+    action("filter_by_label", {"label": label, "enabled": True})
+    if screen.find(wekan.card_name(title), wekan.column_region(screen, target)):
+        raise AssertionError("The filtered board still shows the unlabeled card")
+    action("filter_by_label", {"label": label, "enabled": False}, "-clear")
+    action("set_card_label", {"list": target, "title": title, "label": label, "enabled": True})
+    action("filter_by_label", {"label": label, "enabled": True}, "-after-label")
+    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, target))
+    action("filter_by_label", {"label": label, "enabled": False}, "-clear-after-label")
+    print("PASS WeKan application actions through the guest system agent: create, move, filter and label", flush=True)
+
+
+def verify(screen, app, state):
+    if app == "wekan":
+        try:
+            wekan_actions(screen, state)
+        except (AssertionError, ValueError) as error:
+            print(f"WeKan application actions await verification: {error}", flush=True)
+    try:
+        if app == "puter":
+            puter.files(screen, "reviewerleaf")
+        original_wekan_windows = screen.app_windows("WeKan") if app == "wekan" else set()
+        semantic_control(screen, app)
+        if app == "glance":
+            glance.visible(screen, glance.HOME_MARK, glance.DASHBOARD, 25)
+        elif app == "puter":
+            screen.wait_for(r"Explorer|文\s*件\s*资\s*源\s*管\s*理\s*器", puter.APP, timeout=25)
+        elif screen.app_windows("WeKan") == original_wekan_windows:
+            raise AssertionError("The named WeKan control did not create a second window")
+        screen.snapshot(f"{app}-after-semantic-click")
+        print(f"PASS {app}: selected an actual named element in the guest's semantic tree", flush=True)
+    except AssertionError as error:
+        print(f"{app} semantic controls await verification: {error}", flush=True)

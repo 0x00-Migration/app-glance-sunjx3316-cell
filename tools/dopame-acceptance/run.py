@@ -3,6 +3,7 @@
 import sys
 
 import glance
+import manager
 import puter
 import wekan
 from screen import Screen
@@ -28,22 +29,29 @@ def native_window_probe(screen):
 
 
 def main():
-    app = sys.argv[1]
+    arguments = [arg for arg in sys.argv[1:] if arg != "--reboot"]
+    app = arguments[0]
     screen = Screen()
     if app == "probe":
-        if len(sys.argv) > 2 and sys.argv[2].startswith("windows"):
+        if len(arguments) > 1 and arguments[1].startswith("windows"):
             native_window_probe(screen)
         else:
             storage_probe(screen)
         return
     tests = {"glance": glance, "puter": puter, "wekan": wekan}
     try:
-        if len(sys.argv) > 2:
-            rounds = int(sys.argv[2])
+        if len(arguments) > 1:
+            rounds = int(arguments[1])
             if app == "wekan":
-                wekan.run_on_fresh_guest(screen, rounds)
+                reboot_state = wekan.run_on_fresh_guest(screen, rounds)
             else:
                 tests[app].run(screen, rounds=rounds)
+                reboot_state = rounds
+            if "--reboot" in sys.argv:
+                screen.close_app({"glance": "Glance", "puter": "Puter", "wekan": "WeKan"}[app])
+                screen.reboot_guest()
+                tests[app].verify_after_guest_reboot(screen, reboot_state)
+                manager.verify(screen, app, reboot_state)
         else:
             tests[app].run(screen)
     except Exception:

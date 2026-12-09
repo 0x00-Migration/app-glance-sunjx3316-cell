@@ -366,6 +366,20 @@ jobs:
           runuser -u tester -- mkdir -p /home/tester/Downloads
           runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-first.png
           runuser -u tester -- cp /tmp/dopame-proof.png /home/tester/Downloads/proof-second.png'
+      - name: Record the installed application's sandbox memory limit
+        if: contains(github.event.head_commit.message || '', '[reboot-check]')
+        shell: bash
+        run: |
+          acdev vm run -- 'set -e
+          for pid in $(pgrep -u tester -x bun || true); do
+            group=$(sed -n "s/^0:://p" "/proc/$pid/cgroup" 2>/dev/null || true)
+            case "$group" in *"acdes-run-app::'"$TEST_APP"':"*) ;; *) continue;; esac
+            while [ -n "$group" ]; do
+              path=/sys/fs/cgroup$group/memory.max
+              if [ -r "$path" ]; then printf "%s %s\n" "$group" "$(cat "$path")"; fi
+              group=${group%/*}
+            done
+          done' | tee "$VM_EVIDENCE/sandbox-memory.txt"
       - name: Exercise the real desktop and close/reopen persistence
         if: matrix.app != 'probe'
         timeout-minutes: 27
@@ -376,12 +390,17 @@ jobs:
           if [[ "$WEKAN_GUEST_ROUND" != both ]]; then
             app_args+=("$WEKAN_GUEST_ROUND")
           fi
+          if [[ "$CHECK_GUEST_REBOOT" == true ]]; then
+            app_args+=(--reboot)
+          fi
           if ! /usr/bin/python3 tools/dopame-acceptance/run.py "${app_args[@]}"; then
             if [[ -f "$VM_EVIDENCE/functional-check-failed.txt" ]]; then
               cat "$VM_EVIDENCE/functional-check-failed.txt"
             fi
             exit 1
           fi
+        env:
+          CHECK_GUEST_REBOOT: ${{ contains(github.event.head_commit.message || '', '[reboot-check]') }}
       - name: Compare frontend and backend persistence after an ordinary full close
         if: matrix.app == 'probe'
         shell: bash

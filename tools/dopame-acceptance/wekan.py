@@ -637,9 +637,14 @@ def set_board_color(screen):
 def reopen(screen, boards):
     screen.close_app("WeKan")
     screen.open_app("WeKan")
+    check_saved_boards(screen, boards)
+
+
+def check_saved_boards(screen, boards):
     screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
     place_window(screen)
-    if screen.find(LOGIN_NAME, AUTH):
+    retained_login = not bool(screen.find(LOGIN_NAME, AUTH))
+    if not retained_login:
         login(screen, PRIMARY)
     for index, (board, suffix, expected_theme) in enumerate(boards):
         other = SECOND_BOARD if board == BOARD else BOARD
@@ -656,6 +661,7 @@ def reopen(screen, boards):
             raise AssertionError(f"The moved WeKan card returned to its previous list for {board}.")
         check_details(screen, review, suffix, authoring=False)
         screen.snapshot(f"wekan-after-reopen-{suffix.lower()}")
+    return retained_login
 
 
 def verify_first_round_readback(screen):
@@ -725,7 +731,16 @@ def run_on_fresh_guest(screen, round_number):
         screen.wait_for(ADD_BOARD, APP, timeout=8)
     create_board(screen, board)
     round_board(screen, board, suffix)
-    reopen(screen, [(board, suffix, set_board_color(screen))])
+    boards = [(board, suffix, set_board_color(screen))]
+    reopen(screen, boards)
     if login_failure:
         raise login_failure
     print(f"PASS WeKan guest round {round_number}/2: visible core, live windows, and data and settings after close/reopen on an independent clean guest", flush=True)
+    return boards
+
+
+def verify_after_guest_reboot(screen, boards):
+    screen.open_app("WeKan")
+    retained_login = check_saved_boards(screen, boards)
+    screen.snapshot("wekan-board-after-guest-reboot")
+    print(f"PASS WeKan guest reboot: board, card position, details and settings persisted, signed-in session retained: {retained_login}", flush=True)

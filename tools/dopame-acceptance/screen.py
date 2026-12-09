@@ -210,8 +210,9 @@ class Screen:
     def find(self, pattern, rect=None, *, invert=False):
         self._capture(self.last_screen)
         position = match_position(self._ocr(self.last_screen, rect, invert=invert), pattern)
-        if position is None and rect is not None and pattern.isascii():
-            position = match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6", invert=invert), pattern)
+        if position is None and rect is not None:
+            if pattern.isascii():
+                position = match_position(self._ocr(self.last_screen, rect, language="eng", page_mode="6", invert=invert), pattern)
             if position is None:
                 left, top, right, bottom = rect
                 lines = ([word for word in row

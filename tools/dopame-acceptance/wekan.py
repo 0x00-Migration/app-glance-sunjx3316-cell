@@ -803,7 +803,18 @@ def run_on_fresh_guest(screen, round_number):
 
 
 def verify_after_guest_reboot(screen, boards):
-    screen.open_app("WeKan")
+    # After login the desktop can draw its dock before the launcher accepts
+    # input. Confirm that the application window really opened.
+    for attempt in range(3):
+        screen.key("Escape")
+        screen.open_app("WeKan")
+        try:
+            screen.wait_for(r"^WeKan$", (470, 35, 810, 66), timeout=65)
+        except AssertionError:
+            if attempt == 2:
+                raise
+        else:
+            break
     # A cold guest can show the board header before Meteor finishes loading its lists.
     retained_login = check_saved_boards(screen, boards, startup_timeout=300, column_timeout=110)
     screen.snapshot("wekan-board-after-guest-reboot")

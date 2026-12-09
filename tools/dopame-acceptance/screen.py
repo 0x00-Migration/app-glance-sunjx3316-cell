@@ -205,10 +205,17 @@ class Screen:
                     )
                 region.save(target)
             offset = rect[:2]
-        words = subprocess.check_output(
-            ["tesseract", str(target), "stdout", "--psm", page_mode, "-l", language, "tsv"],
-            stderr=subprocess.DEVNULL, text=True, timeout=25,
-        )
+        # QEMU shares the runner's CPUs with Tesseract. Limit OCR to one worker
+        # and let the caller try another frame if this one times out.
+        try:
+            words = subprocess.check_output(
+                ["tesseract", str(target), "stdout", "--psm", page_mode, "-l", language, "tsv"],
+                env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+                stderr=subprocess.DEVNULL, text=True, timeout=25,
+            )
+        except subprocess.TimeoutExpired:
+            print(f"OCR timed out for {target.name}; screenshot retained", flush=True)
+            return []
         return ocr_lines(words, offset, scale)
 
     def find(self, pattern, rect=None, *, invert=False):

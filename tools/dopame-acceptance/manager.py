@@ -83,6 +83,42 @@ def run_wekan_actions_on_fresh_guest(screen):
     wekan_actions(screen, [(board, suffix, None)])
 
 
+def puter_actions(screen, rounds):
+    def action(name, parameters, expected):
+        result = command(screen, "puter-action-" + name, "action", "puter", name, json.dumps(parameters))
+        answer = json.loads(result)
+        if answer.get("ok") is not True or answer.get("output") != {"name": expected}:
+            raise AssertionError(f"The managed Puter action {name} reported a failure: {result[:500]}")
+        print(f"PASS Puter application action {name}", flush=True)
+
+    puter.files(screen, "reviewerleaf")
+    screen.click_text(puter.token("reviewerleaf"), puter.TOOLBAR)
+    puter.open_folder(screen, "EVIDENCE-A")
+    action("create_folder", {"name": "MANAGER-BOX"}, "MANAGER-BOX")
+    screen.wait_for(puter.token("MANAGER-BOX"), puter.FILE_ROWS)
+
+    screen.click_text(puter.NEW_WINDOW, puter.TOOLBAR)
+    screen.wait_for(puter.token("EVIDENCE-A"), puter.EXPLORER_TITLE)
+    screen.wait_for(puter.token("KEPT-A.txt"), puter.EXPLORER_FILES)
+    action("rename_file", {"name": "KEPT-A.txt", "new_name": "REVIEW-A.txt"}, "REVIEW-A.txt")
+    screen.wait_for(puter.token("REVIEW-A"), (479, 145, 590, 450))
+    screen.wait_for(puter.token("REVIEW-A.txt"), puter.EXPLORER_FILES)
+    puter.wait_absent(screen, puter.token("KEPT-A.txt"), puter.EXPLORER_FILES)
+    screen.snapshot("puter-manager-rename-both-views")
+
+    screen.press(1006, 190)
+    puter.open_editor(screen, "REVIEW-A.txt")
+    action("append_text", {"name": "REVIEW-A.txt", "text": "\nMANAGER SAVED"}, "REVIEW-A.txt")
+    screen.wait_for(puter.SAVED, (264, 176, 510, 219), timeout=22)
+    screen.wait_for("PERSISTED ALPHA", puter.APP)
+    screen.wait_for("MANAGER SAVED", puter.APP)
+    puter.back_to_files(screen, "REVIEW-A.txt")
+    puter.check_saved(screen, "REVIEW-A.txt", "MANAGER SAVED")
+    screen.snapshot("puter-manager-append-reopened")
+    puter.check_trash(screen, ("TRASH-A.txt", "TRASH-B.txt")[:rounds], "after-manager-actions")
+    print("PASS Puter managed actions updated both Files views and saved text that could be reopened", flush=True)
+
+
 def verify(screen, app, state):
     if app == "wekan":
         try:

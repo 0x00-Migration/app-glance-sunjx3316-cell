@@ -53,6 +53,8 @@ def main():
             if "--reboot" in sys.argv:
                 screen.reboot_guest()
                 tests[app].verify_after_guest_reboot(screen, reboot_state)
+                if "--puter-actions" in sys.argv:
+                    manager.puter_actions(screen, reboot_state)
                 manager.verify(screen, app, reboot_state)
         else:
             tests[app].run(screen)

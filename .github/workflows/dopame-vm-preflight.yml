@@ -376,7 +376,7 @@ jobs:
         shell: bash
         run: |
           acdev vm run -- 'set -e
-          for pid in $(pgrep -u tester -x bun || true); do
+          for pid in $(ps -u tester -o pid=); do
             group=$(sed -n "s/^0:://p" "/proc/$pid/cgroup" 2>/dev/null || true)
             case "$group" in *"acdes-run-app::'"$TEST_APP"':"*) ;; *) continue;; esac
             while [ -n "$group" ]; do
@@ -384,7 +384,7 @@ jobs:
               if [ -r "$path" ]; then printf "%s %s\n" "$group" "$(cat "$path")"; fi
               group=${group%/*}
             done
-          done' | tee "$VM_EVIDENCE/sandbox-memory.txt"
+          done' | sort -u | tee "$VM_EVIDENCE/sandbox-memory.txt"
       - name: Exercise the real desktop and close/reopen persistence
         if: matrix.app != 'probe'
         timeout-minutes: 27

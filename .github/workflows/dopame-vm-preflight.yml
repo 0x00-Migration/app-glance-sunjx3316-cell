@@ -1,4 +1,4 @@
-name: Dopame OS December 3 acceptance
+name: Dopame OS repaired-image acceptance
 
 on:
   push:
@@ -20,8 +20,8 @@ jobs:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
       WEKAN_GUEST_ROUND: ${{ matrix.pass }}
-      DOPAME_ISO: dopameos-20261203T125313Z-x86_64.iso
-      DOPAME_ISO_SHA256: 7273e08ad61ba97a13ecc64207938811a5db72be73e026a2fe38c249ac119fdd
+      DOPAME_ISO: dopameos-20261205T020004Z-x86_64.iso
+      DOPAME_ISO_SHA256: 85586ed0d6c165a14d9c49904a3269fc650595114ca64f2f0253748a5afc0c88
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -32,25 +32,44 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Install official acdev 1.2.3 and QEMU
+      - name: Install the announcement's acdev 1.2.3-ces.10 and QEMU
         timeout-minutes: 9
         shell: bash
         run: |
-          printf 'ACDEV_VM_DIR=%s/dopame-vm-1203\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+          printf 'ACDEV_VM_DIR=%s/dopame-vm-1205\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           printf 'VM_EVIDENCE=%s/dopame-vm-evidence\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
           guest_password=$(openssl rand -hex 12)
           printf '::add-mask::%s\n' "$guest_password"
           printf 'ACDEV_VM_PASSWORD=%s\n' "$guest_password" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/dopame-vm-evidence"
-          bash tools/install-acdev-1.2.3.sh
-          guest_tools="$RUNNER_TEMP/acdev-guest-1.2.3.tar.gz"
-          libexec="$RUNNER_TEMP/glance-acdev/acdev-1.2.3/libexec"
-          curl --fail --location --retry 3 --silent --show-error \
-            https://dl.0x00.community/acdev/1.2.3/acdev-guest-1.2.3.tar.gz --output "$guest_tools"
-          printf '%s  %s\n' 92c495716d9e6a6bae6ca419736126bc2ef14813e786cc7a59ee63ab1cbf2973 "$guest_tools" | sha256sum --check
-          tar -xzf "$guest_tools" -C "$libexec" acdevd-x86_64 acdev-agent-x86_64
+          tool_dir="$RUNNER_TEMP/dopame-acdev-ces10"
+          dist=https://dl.0x00.community/ces/acdev/ces-10
+          mkdir -p "$tool_dir"
+          (
+            cd "$tool_dir"
+            for asset in acdev-1.2.3-ces.10.tar.gz acdev-guest-1.2.3-ces.10.tar.gz \
+              acdevrt-x86_64-unknown-linux-gnu.tar.zst acdevtools-x86_64-unknown-linux-gnu.tar.zst; do
+              curl --fail --location --retry 3 --silent --show-error "$dist/$asset" --output "$asset"
+            done
+            sha256sum --check <<'EOF'
+          443633535ae6b6149fab628f9d15ed4b845683e149ffd4f6e6fdb0ace8b7cb58  acdev-1.2.3-ces.10.tar.gz
+          08c255f0c44742f3aee8042964bc045a07abcd2df0d36981d38415cdc0b74d0f  acdev-guest-1.2.3-ces.10.tar.gz
+          acc798bd29386612decd70118179e4bab54a7e6e08c935f87a367bc5d00afb0d  acdevrt-x86_64-unknown-linux-gnu.tar.zst
+          74d056105dd6448d1de82d9cc051dac363fb4497daf6342bd7f288017643fea0  acdevtools-x86_64-unknown-linux-gnu.tar.zst
+          EOF
+            tar -xzf acdev-1.2.3-ces.10.tar.gz
+            mkdir -p acdev-1.2.3-ces.10/libexec
+            tar --zstd -xf acdevrt-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.10/libexec
+            tar --zstd -xf acdevtools-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.10/libexec
+            tar -xzf acdev-guest-1.2.3-ces.10.tar.gz -C acdev-1.2.3-ces.10/libexec \
+              acdevd-x86_64 acdev-agent-x86_64
+          )
+          libexec="$tool_dir/acdev-1.2.3-ces.10/libexec"
+          test -x "$libexec/acdev"
           test -x "$libexec/acdevd-x86_64"
           test -x "$libexec/acdev-agent-x86_64"
+          printf '%s\n' "$tool_dir/acdev-1.2.3-ces.10/bin" >> "$GITHUB_PATH"
+          printf 'ACDE_BINARY=%s/acdev\n' "$libexec" >> "$GITHUB_ENV"
           printf 'ACDEV_DEVD=%s/acdevd-x86_64\n' "$libexec" >> "$GITHUB_ENV"
           apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
           host_packages=(qemu-system-x86 qemu-utils ovmf acl python3-venv python3-pil
@@ -111,7 +130,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-wekan-sunjx3316-cell
-          ref: 720885844c4a770a68cf0c1cdba97d5af0b5ea90
+          ref: 7e975b04bed53889a56da2ec9911ef15811cd18c
           path: candidate
           persist-credentials: false
       - name: Check out the Glance submission
@@ -127,7 +146,7 @@ jobs:
         id: reviewed-package
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
-          key: dopame-1203-package-v1-acdev123-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || format('{0}-{1}', github.sha, matrix.pass) }}
+          key: dopame-1205-package-v1-ces10-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || format('{0}-{1}', github.sha, matrix.pass) }}
       - name: Build the reviewed application package
         if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
@@ -170,7 +189,7 @@ jobs:
         run: |
           {
             if [[ "$TEST_APP" == probe ]]; then git rev-parse HEAD; else git -C candidate rev-parse HEAD; fi
-            acdev --version | grep -F '1.2.3'
+            acdev --version | grep -F '1.2.3-ces.10'
             sha256sum "$RUNNER_TEMP/application-package.tar.gz"
             printf '%s  %s\n' "$DOPAME_ISO_SHA256" "$DOPAME_ISO"
           } | tee "$VM_EVIDENCE/submission-and-image.txt"
@@ -178,9 +197,9 @@ jobs:
         uses: actions/cache/restore@v4
         id: base-image
         with:
-          path: ${{ runner.temp }}/dopame-vm-1203/images/dopameos-20261203T125313Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1203-7273e08a-acdev-1.2.3-qemu-24.04-v1
-      - name: Verify and prepare the exact December 3 ISO
+          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1205-85586ed0-acdev-1.2.3-ces.10-qemu-24.04-v1
+      - name: Verify and prepare the repaired December 5 ISO
         if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 14
         shell: bash
@@ -216,8 +235,8 @@ jobs:
         if: steps.base-image.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dopame-vm-1203/images/dopameos-20261203T125313Z-x86_64.from-iso.qcow2
-          key: clean-dopame-1203-7273e08a-acdev-1.2.3-qemu-24.04-v1
+          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
+          key: clean-dopame-1205-85586ed0-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash
@@ -387,7 +406,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: december-03-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
+          name: december-05-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

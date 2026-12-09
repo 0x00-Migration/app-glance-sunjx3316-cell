@@ -314,7 +314,7 @@ class Screen:
     def reboot_guest(self):
         boot_id = "cat /proc/sys/kernel/random/boot_id"
         before = self.guest_command(boot_id).strip()
-        self.guest_command("systemd-run --on-active=3s /run/current-system/sw/bin/systemctl reboot")
+        self.guest_command('systemd-run --on-active=3s "$(command -v systemctl)" reboot')
         deadline = time.monotonic() + 200
         while time.monotonic() < deadline:
             time.sleep(5)

@@ -311,6 +311,43 @@ class Screen:
     def open_app(self, title):
         self._input("move", 1109, 15, "click", 1, "pause", 2, "type", title, "pause", 2, "key", "enter")
 
+    def reboot_guest(self):
+        boot_id = "cat /proc/sys/kernel/random/boot_id"
+        before = self.guest_command(boot_id).strip()
+        self.guest_command("systemd-run --on-active=3s /run/current-system/sw/bin/systemctl reboot")
+        deadline = time.monotonic() + 200
+        while time.monotonic() < deadline:
+            time.sleep(5)
+            try:
+                after = subprocess.check_output(
+                    ["acdev", "vm", "run", "--", boot_id], text=True,
+                    stderr=subprocess.DEVNULL, timeout=12,
+                ).strip()
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                continue
+            if re.fullmatch(r"[a-f0-9-]{36}", after) and after != before:
+                break
+        else:
+            raise AssertionError("The guest did not return with a different Linux boot ID")
+        (self.evidence / "guest-boot-ids.txt").write_text(f"{before}\n{after}\n", encoding="utf-8")
+        print(f"Confirmed guest reboot: {before} -> {after}", flush=True)
+        time.sleep(10)
+        for attempt in range(4):
+            sessions = self.guest_command("loginctl list-sessions --no-legend")
+            if re.search(r"\btester\s+seat0\b", sessions):
+                break
+            if attempt == 3:
+                raise AssertionError("The tester graphical session did not return after reboot")
+            self._input("move", 640, 418, "click", 1, "pause", 2, "move", 93, 754, "click", 1)
+            self.wait_for(r"\btester\b", (450, 370, 825, 452), 20)
+            self._input("move", 610, 478, "click", 1, "type", os.environ["ACDEV_VM_PASSWORD"], "key", "enter")
+            time.sleep(18)
+        menu = r"File|Window|Help|文\s*件|窗\s*口|帮\s*助"
+        if not self.find(menu, (0, 0, 345, 33)):
+            self.click(640, 400)
+        self.wait_for(menu, (0, 0, 345, 33), 45)
+        self.snapshot("desktop-after-guest-reboot")
+
     def app_windows(self, title):
         source = self.guest_command(
             "journalctl -b --no-pager -o cat | grep -F " +

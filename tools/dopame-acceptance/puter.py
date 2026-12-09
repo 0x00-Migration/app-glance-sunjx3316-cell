@@ -323,6 +323,14 @@ def reopen(screen, username, password, label):
     wait_absent(screen, r"^Puter$", caption)
     screen.snapshot(f"puter-{label}-closed")
     screen.open_app("Puter")
+    if not check_active_account(screen, username):
+        log_in(screen, username, password, label)
+    files(screen, username)
+    screen.snapshot(f"puter-{label}-reopened")
+
+
+def check_active_account(screen, username):
+    caption = (575, 57, 705, 88)
     screen.wait_for(r"^Puter$", caption)
     screen.wait_for(rf"(?:{FILES})|(?:{LOGIN_FIELD})|(?:{NEW_WINDOW})|Search apps|Add an app", APP, timeout=180)
     login = screen.find(LOGIN_FIELD, AUTH)
@@ -331,9 +339,8 @@ def reopen(screen, username, password, label):
     if login or not screen.find(token(username), ACCOUNT_NAME):
         if not login:
             log_out(screen)
-        log_in(screen, username, password, label)
-    files(screen, username)
-    screen.snapshot(f"puter-{label}-reopened")
+        return False
+    return True
 
 
 def check_trash(screen, names, label):
@@ -359,6 +366,23 @@ def verify_first_round_readback(screen):
     check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
     screen.snapshot("puter-first-round-file-survived-app-restart")
     print("PASS Puter independent restart: original account, directory and modified first-round file", flush=True)
+
+
+def verify_after_guest_reboot(screen, rounds):
+    username = "reviewerleaf"
+    screen.open_app("Puter")
+    retained_login = check_active_account(screen, username)
+    if not retained_login:
+        log_in(screen, username, TEST_PASSWORD, "after-guest-reboot")
+    files(screen, username)
+    check_view(screen, "grid" if rounds == 1 else "list")
+    open_folder(screen, "EVIDENCE-A")
+    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
+    if rounds == 2:
+        open_folder(screen, "EVIDENCE-B")
+        check_saved(screen, "KEPT-B.txt", "PERSISTED BRAVO")
+    check_trash(screen, ("TRASH-A.txt", "TRASH-B.txt")[:rounds], "after-guest-reboot")
+    print(f"PASS Puter guest reboot: settings and files persisted, signed-in session retained: {retained_login}", flush=True)
 
 
 def run(screen, rounds=2):

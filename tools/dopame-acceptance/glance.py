@@ -145,18 +145,29 @@ def readback(screen, round_number, titles):
     visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
     capture_saved_state(screen, round_number, "after-reopen")
     screen.snapshot(f"glance-round-{round_number}-initial-reopen")
+    check_saved(screen, titles, f"glance-round-{round_number}")
+
+
+def check_saved(screen, titles, evidence):
     if not screen.find(HOME_MARK, DASHBOARD, invert=True):
         nav(screen, r"首\s*页", (351, 124))
         visible(screen, HOME_MARK, DASHBOARD, 55)
     for title in (GROUP, *titles):
         visible(screen, title, DASHBOARD, 55)
-    screen.snapshot(f"glance-round-{round_number}-bookmarks-after-reopen")
+    screen.snapshot(evidence + "-bookmarks-after-reopen")
     feed(screen)
-    screen.snapshot(f"glance-round-{round_number}-rss-after-reopen")
+    screen.snapshot(evidence + "-rss-after-reopen")
     home(screen, titles)
     open_editor(screen)
     visible(screen, SAMPLE_TITLE, RSS_FORM)
-    screen.snapshot(f"glance-round-{round_number}-settings-after-reopen")
+    screen.snapshot(evidence + "-settings-after-reopen")
+
+
+def verify_after_guest_reboot(screen, rounds):
+    screen.open_app("Glance")
+    visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
+    check_saved(screen, (FIRST, SECOND)[:rounds], "glance-after-guest-reboot")
+    print("PASS Glance guest reboot: original RSS and bookmarks are still visible", flush=True)
 
 
 def run(screen, rounds=2):

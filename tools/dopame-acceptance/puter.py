@@ -171,8 +171,15 @@ def files(screen, username):
     screen.wait_for(NEW_WINDOW, TOOLBAR)
 
 
-def open_folder(screen, name):
-    screen.double_click(*screen.wait_for(token(name), FILE_ROWS))
+def open_folder(screen, name, *, keyboard=False):
+    item = screen.wait_for(token(name), FILE_ROWS)
+    if keyboard:
+        # Cold-boot grid views can register two slow VNC clicks as selection.
+        # Enter opens the selected item through the real Files shortcut.
+        screen.press(*item)
+        screen.key("Return")
+    else:
+        screen.double_click(*item)
     screen.wait_for(token(name), TOOLBAR)
 
 
@@ -376,10 +383,10 @@ def verify_after_guest_reboot(screen, rounds):
         log_in(screen, username, TEST_PASSWORD, "after-guest-reboot")
     files(screen, username)
     check_view(screen, "grid" if rounds == 1 else "list")
-    open_folder(screen, "EVIDENCE-A")
+    open_folder(screen, "EVIDENCE-A", keyboard=True)
     check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
     if rounds == 2:
-        open_folder(screen, "EVIDENCE-B")
+        open_folder(screen, "EVIDENCE-B", keyboard=True)
         check_saved(screen, "KEPT-B.txt", "PERSISTED BRAVO")
     check_trash(screen, ("TRASH-A.txt", "TRASH-B.txt")[:rounds], "after-guest-reboot")
     print(f"PASS Puter guest reboot: settings and files persisted, signed-in session retained: {retained_login}", flush=True)

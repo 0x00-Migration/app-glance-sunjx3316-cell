@@ -25,6 +25,8 @@ DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|1
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
 REGISTER_LINK = r"(Register|Create Account|注\s*册)$"
+LOGIN_REQUIRED = r"Must be logged in|(?:必\s*须|请)\s*(?:先\s*)?登\s*录"
+SIGN_IN_LINK = r"(?:Sign In|Log In|登\s*录)\s*$"
 ADD_BOARD = r"Add (a )?Board|添\s*加\s*看\s*板|新\s*(?:增|建)\s*看\s*板"
 SUBMIT = r"^(Add|Create|Save|添\s*加|新\s*增|创\s*建|保\s*存|确\s*定)$"
 SIGN_UP = r"^(Create Account|创\s*建\s*账\s*户)$"
@@ -667,9 +669,26 @@ def reopen(screen, boards):
     check_saved_boards(screen, boards)
 
 
+def return_to_sign_in(screen):
+    screen.snapshot("wekan-account-resume-rejected")
+    screen.click_text(REGISTER_LINK, AUTH)
+    screen.wait_for(SIGN_UP, AUTH_HEADING, 30)
+    for _ in range(5):
+        if sign_in := screen.find(SIGN_IN_LINK, AUTH):
+            screen.press(*sign_in)
+            screen.wait_for(LOGIN_NAME, AUTH, 50)
+            screen.snapshot("wekan-original-sign-in-recovered")
+            return
+        screen.scroll(789, 625, 3)
+        time.sleep(1)
+    raise AssertionError("WeKan did not expose Sign In from its registration page")
+
+
 def check_saved_boards(screen, boards):
-    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
+    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{LOGIN_REQUIRED})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
     place_window(screen)
+    if screen.find(LOGIN_REQUIRED, AUTH) and not screen.find(LOGIN_NAME, AUTH):
+        return_to_sign_in(screen)
     retained_login = not bool(screen.find(LOGIN_NAME, AUTH))
     if not retained_login:
         login(screen, PRIMARY)

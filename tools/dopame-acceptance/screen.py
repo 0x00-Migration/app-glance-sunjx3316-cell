@@ -332,7 +332,16 @@ class Screen:
     def reboot_guest(self):
         boot_id = "cat /proc/sys/kernel/random/boot_id"
         before = self.guest_command(boot_id).strip()
-        self.guest_command('systemd-run --on-active=3s "$(command -v systemctl)" reboot')
+        if self.guest_command("command -v pacman || true").strip():
+            self.guest_command('systemd-run --on-active=3s "$(command -v systemctl)" reboot')
+        else:
+            # The NixOS guest needs the host CLI to attach its device daemon
+            # again after power cycling. Start the same writable overlay.
+            subprocess.run(["acdev", "vm", "stop"], check=True, timeout=85)
+            subprocess.run(
+                ["acdev", "vm", "start", "--vnc", "--resolution", "1280x800", "--audio", "none", "--wait", "210"],
+                check=True, timeout=235,
+            )
         deadline = time.monotonic() + 200
         while time.monotonic() < deadline:
             time.sleep(5)

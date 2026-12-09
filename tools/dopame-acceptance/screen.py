@@ -332,7 +332,8 @@ class Screen:
     def reboot_guest(self):
         boot_id = "cat /proc/sys/kernel/random/boot_id"
         before = self.guest_command(boot_id).strip()
-        if self.guest_command("command -v pacman || true").strip():
+        legacy_guest = bool(self.guest_command("command -v pacman || true").strip())
+        if legacy_guest:
             self.guest_command('systemd-run --on-active=3s "$(command -v systemctl)" reboot')
         else:
             # The NixOS guest needs the host CLI to attach its device daemon
@@ -359,14 +360,26 @@ class Screen:
         (self.evidence / "guest-boot-ids.txt").write_text(f"{before}\n{after}\n", encoding="utf-8")
         print(f"Confirmed guest reboot: {before} -> {after}", flush=True)
         time.sleep(10)
+        if not legacy_guest:
+            try:
+                login = subprocess.run(
+                    ["acdev", "vm", "login", "tester"], text=True, capture_output=True, timeout=40,
+                )
+                print(f"Guest greeter login command exited with {login.returncode}", flush=True)
+            except subprocess.TimeoutExpired:
+                print("The greeter login command timed out. Trying the visible greeter.", flush=True)
         for attempt in range(4):
             sessions = self.guest_command("loginctl list-sessions --no-legend")
             if re.search(r"\btester\s+seat0\b", sessions):
                 break
             if attempt == 3:
                 raise AssertionError("The tester graphical session did not return after reboot")
-            self._input("move", 640, 418, "click", 1, "pause", 2, "move", 93, 754, "click", 1)
-            self.wait_for(r"\btester\b", (450, 370, 825, 452), 20)
+            self._input("key", "enter", "pause", 2, "move", 640, 418, "click", 1, "pause", 2,
+                        "move", 93, 754, "click", 1, "pause", 2)
+            if not self.find(r"\btester\b", (450, 370, 825, 452)):
+                if not legacy_guest:
+                    self.drag((640, 559), (640, 368))
+                continue
             self._input("move", 610, 478, "click", 1, "type", os.environ["ACDEV_VM_PASSWORD"], "key", "enter")
             time.sleep(18)
         menu = r"File|Window|Help|文\s*件|窗\s*口|帮\s*助"

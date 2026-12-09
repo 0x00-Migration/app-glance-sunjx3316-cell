@@ -368,7 +368,7 @@ jobs:
                 grep -Fqi 'Files' "$VM_EVIDENCE/app.txt" && grep -Fqi 'Add an app' "$VM_EVIDENCE/app.txt" || continue
                 ;;
               wekan)
-                grep -Eiq 'Username or email|Sign [Ii]n|Register|用户名或邮箱|登录|注册' "$VM_EVIDENCE/app.txt" || continue
+                grep -Eiq 'Username or email|Sign [Ii]n|Register|用[[:space:]]*户[[:space:]]*名[[:space:]]*或[[:space:]]*(电[[:space:]]*子[[:space:]]*)?邮[[:space:]]*箱|登录|注册' "$VM_EVIDENCE/app.txt" || continue
                 ;;
               glance)
                 grep -Fqi 'Glance' "$VM_EVIDENCE/app.txt" || continue

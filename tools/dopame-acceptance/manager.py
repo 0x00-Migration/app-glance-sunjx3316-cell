@@ -155,8 +155,12 @@ def verify(screen, app, state, *, required=False):
         elif app == "puter":
             screen.wait_for(puter.TRASH, puter.EXPLORER_TITLE, timeout=25)
             screen.wait_for(puter.token("TRASH-A.txt"), puter.EXPLORER_FILES, timeout=25)
-        elif screen.app_windows("WeKan") == original_wekan_windows:
-            raise AssertionError("The named WeKan control did not create a second window")
+        elif app == "wekan":
+            deadline = time.monotonic() + 55
+            while not (screen.app_windows("WeKan") - original_wekan_windows):
+                if time.monotonic() >= deadline:
+                    raise AssertionError("The named WeKan control did not create a second window")
+                time.sleep(1)
         screen.snapshot(f"{app}-after-semantic-click")
         print(f"PASS {app}: selected an actual named element in the guest's semantic tree", flush=True)
     except AssertionError as error:

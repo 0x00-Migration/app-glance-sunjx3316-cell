@@ -203,8 +203,8 @@ def add_list(screen, name):
     screen.snapshot("wekan-list-created-" + label)
 
 
-def column_region(screen, column):
-    x, y = screen.wait_for(text(column), (0, 238, 1280, 268))
+def column_region(screen, column, timeout=30):
+    x, y = screen.wait_for(text(column), (0, 238, 1280, 268), timeout=timeout)
     left = 220 * (x // 220)
     return (left, y + 12, min(1280, left + 219), 710)
 
@@ -684,7 +684,7 @@ def return_to_sign_in(screen):
     raise AssertionError("WeKan did not expose Sign In from its registration page")
 
 
-def check_saved_boards(screen, boards, startup_timeout=180):
+def check_saved_boards(screen, boards, startup_timeout=180, column_timeout=30):
     screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{LOGIN_REQUIRED})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, startup_timeout)
     place_window(screen)
     if screen.find(LOGIN_REQUIRED, AUTH) and not screen.find(LOGIN_NAME, AUTH):
@@ -699,7 +699,7 @@ def check_saved_boards(screen, boards, startup_timeout=180):
         enter_board(screen, board)
         if screen.dominant_color(THEME_SAMPLE) != expected_theme:
             raise AssertionError(f"The saved WeKan colour changed after closing all windows for {board}.")
-        done = column_region(screen, "Done " + suffix)
+        done = column_region(screen, "Done " + suffix, timeout=column_timeout)
         review = fixture_card("Review", suffix)
         screen.wait_for(card_name(review), done, 45)
         screen.wait_for(card_name(fixture_card("Control", suffix)), done, 45)
@@ -804,6 +804,7 @@ def run_on_fresh_guest(screen, round_number):
 
 def verify_after_guest_reboot(screen, boards):
     screen.open_app("WeKan")
-    retained_login = check_saved_boards(screen, boards, startup_timeout=300)
+    # A cold guest can show the board header before Meteor finishes loading its lists.
+    retained_login = check_saved_boards(screen, boards, startup_timeout=300, column_timeout=110)
     screen.snapshot("wekan-board-after-guest-reboot")
     print(f"PASS WeKan guest reboot: board, card position, details and settings persisted, signed-in session retained: {retained_login}", flush=True)

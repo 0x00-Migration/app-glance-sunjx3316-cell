@@ -287,7 +287,24 @@ jobs:
           tester_logged_in
           echo 'The graphical tester session is active.'
           sleep 15
-          acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
+          acdev vm screenshot "$VM_EVIDENCE/tester-first-login.png"
+          # The repaired image opens a one-time introduction over the desktop.
+          # Its visible skip prompt accepts a click anywhere on the page.
+          timeout 25 "$vnc" -s 127.0.0.1 move 640 400 click 1
+          for attempt in {1..10}; do
+            sleep 4
+            acdev vm screenshot "$VM_EVIDENCE/tester-desktop.png"
+            /usr/bin/python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).crop((0, 0, 345, 33)).resize((690, 66)).save(sys.argv[2])' \
+              "$VM_EVIDENCE/tester-desktop.png" "$RUNNER_TEMP/tester-menubar.png"
+            tesseract "$RUNNER_TEMP/tester-menubar.png" stdout --psm 7 -l chi_sim+eng 2>/dev/null > "$VM_EVIDENCE/tester-menubar.txt"
+            if grep -Eiq 'File|Window|Help|文[[:space:]]*件|窗[[:space:]]*口|帮[[:space:]]*助' "$VM_EVIDENCE/tester-menubar.txt"; then
+              cat "$VM_EVIDENCE/tester-menubar.txt"
+              exit 0
+            fi
+          done
+          cat "$VM_EVIDENCE/tester-menubar.txt"
+          echo "::error::The desktop menu did not appear after dismissing the first-login introduction."
+          exit 1
       - name: Verify the original application's first usable screen in the guest
         timeout-minutes: 16
         shell: bash

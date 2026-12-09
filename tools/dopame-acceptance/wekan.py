@@ -236,7 +236,6 @@ def board_window(screen, board):
         raise AssertionError("The shell did not report a second WeKan window.")
     companion = next(iter(opened))
     wait_for_board_window(screen, companion, board, companion=True)
-    screen.wait_for(board_title(board), BOARD_TITLE, timeout=120)
     screen.snapshot("wekan-second-native-window")
     print(f"WeKan native pair main={main}, companion={companion}", flush=True)
     return main, companion
@@ -245,18 +244,20 @@ def board_window(screen, board):
 def wait_for_board_window(screen, window, board, companion, timeout=65):
     deadline = time.monotonic() + timeout
     label = r"Main Window|主\s*窗\s*口" if companion else r"New Window|新\s*窗\s*口"
+    inbox = {BOARD: "Inbox First", SECOND_BOARD: "Inbox Second"}[board]
+    inbox_area = (8, 216, 218, 299)
     while time.monotonic() < deadline:
         marked = screen.find(label, (850, 80, 1170, 142))
-        if marked and screen.find(board_title(board), BOARD_TITLE):
+        if marked and screen.find(text(inbox), inbox_area):
             focus = screen.focused_app_window("WeKan")
             print(f"WeKan native window {window} verified by its distinct visible toolbar (desktop focus record: {focus}).", flush=True)
             break
         time.sleep(1)
     else:
         screen.snapshot(f"wekan-native-focus-missing-{window}")
-        raise AssertionError(f"WeKan native window {window} did not receive focus.")
+        raise AssertionError(f"WeKan window {window} did not show both its toolbar and the {inbox!r} list.")
     place_window(screen)
-    screen.wait_for(board_title(board), BOARD_TITLE, 45)
+    screen.wait_for(text(inbox), inbox_area, 45)
 
 
 def focus_main_window(screen, target, board):

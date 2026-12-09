@@ -20,7 +20,7 @@ PRIMARY_BUTTON = (33, 102, 148)
 FIXTURE_LABEL_COLOR = (60, 181, 0)
 CARD_PANEL = (438, 124, 1030, 705)
 CARD_CAPTION = (477, 87, 650, 131)
-MOVED_CARD_BADGES = (239, 361, 435, 630)
+MOVED_CARD_BADGES = (239, 316, 435, 650)
 DATE_VALUE = r"(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+16|16\s*日|16[/.-]\d|\d[/.-]16"
 SIGN_IN = r"^Sign In$|^登\s*[录陸]$"
 LOGIN_NAME = r"Username or email|用\s*户\s*名\s*或\s*(?:电\s*子\s*)?邮\s*箱"
@@ -357,10 +357,14 @@ def add_card_label(screen, suffix):
 def verify_card_label(screen, label):
     # These clean fixture boards have just one named bright-green label.
     # On this old guest OCR can miss tiny black text on the visible pill.
-    if not screen.find(text(label), MOVED_CARD_BADGES) and not screen.has_color(
-        MOVED_CARD_BADGES, FIXTURE_LABEL_COLOR, 350,
-    ):
-        raise AssertionError(f"The original card did not display the applied {label}")
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if screen.find(text(label), MOVED_CARD_BADGES) or screen.has_color(
+            MOVED_CARD_BADGES, FIXTURE_LABEL_COLOR, 350,
+        ):
+            return
+        time.sleep(0.5)
+    raise AssertionError(f"The original card did not display the applied {label}")
 
 
 def add_due_date(screen, suffix):

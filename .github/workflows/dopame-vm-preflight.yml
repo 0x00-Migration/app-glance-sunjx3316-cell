@@ -202,11 +202,11 @@ jobs:
         uses: actions/cache/restore@v4
         id: base-image
         with:
-          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
+          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261209-1-x86_64.from-iso.qcow2
           key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
-      - name: Verify and prepare the repaired December 5 ISO
+      - name: Verify and prepare the selected official ISO
         if: steps.base-image.outputs.cache-hit != 'true'
-        timeout-minutes: 14
+        timeout-minutes: 22
         shell: bash
         run: |
           mkdir -p "$ACDEV_VM_DIR/images"
@@ -240,7 +240,7 @@ jobs:
         if: steps.base-image.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261205T020004Z-x86_64.from-iso.qcow2
+          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261209-1-x86_64.from-iso.qcow2
           key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9

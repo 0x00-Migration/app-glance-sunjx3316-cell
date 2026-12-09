@@ -3,6 +3,7 @@
 import json
 import re
 import subprocess
+import time
 
 import glance
 import puter
@@ -53,17 +54,30 @@ def wekan_actions(screen, boards):
             raise AssertionError(f"The managed action {name} reported a failure: {result[:450]}")
         print(f"PASS WeKan application action {name}{label_suffix}", flush=True)
 
+    def expect_card(stage, *, shown=True, with_label=False):
+        name = wekan.text(title)
+        if with_label:
+            name += rf'[^"\n]*{wekan.text(label)}'
+        pattern = rf'- link "[^"\n]*{name}[^"\n]*" \[w\d+\.\d+\]'
+        deadline = time.monotonic() + 15
+        while True:
+            tree = command(screen, f"wekan-manager-card-{stage}-tree", "inspect")
+            if bool(re.search(pattern, tree)) == shown:
+                return
+            if time.monotonic() >= deadline:
+                raise AssertionError(f"The managed WeKan card has unexpected visibility at {stage}")
+            time.sleep(1)
+
     action("create_card", {"list": source, "title": title})
     action("move_card", {"from_list": source, "to_list": target, "title": title})
-    screen.wait_for(wekan.card_name(title), wekan.APP)
+    expect_card("moved")
     screen.snapshot("wekan-manager-card-created-and-moved")
     action("filter_by_label", {"label": label, "enabled": True})
-    if screen.find(wekan.card_name(title), wekan.APP):
-        raise AssertionError("The filtered board still shows the unlabeled card")
+    expect_card("filtered-unlabelled", shown=False)
     action("filter_by_label", {"label": label, "enabled": False}, "-clear")
     action("set_card_label", {"list": target, "title": title, "label": label, "enabled": True})
     action("filter_by_label", {"label": label, "enabled": True}, "-after-label")
-    screen.wait_for(wekan.card_name(title), wekan.APP)
+    expect_card("filtered-labelled", with_label=True)
     screen.snapshot("wekan-manager-filtered-labeled-card")
     action("filter_by_label", {"label": label, "enabled": False}, "-clear-after-label")
     print("PASS WeKan application actions through the guest system agent: create, move, filter and label", flush=True)
@@ -123,12 +137,14 @@ def puter_actions(screen, rounds):
     print("PASS Puter managed actions updated both Files views and saved text that could be reopened", flush=True)
 
 
-def verify(screen, app, state):
+def verify(screen, app, state, *, required=False):
+    failures = []
     if app == "wekan":
         try:
             wekan_actions(screen, state)
         except (AssertionError, ValueError) as error:
             print(f"WeKan application actions await verification: {error}", flush=True)
+            failures.append(str(error))
     try:
         if app == "puter":
             puter.files(screen, "reviewerleaf")
@@ -145,3 +161,6 @@ def verify(screen, app, state):
         print(f"PASS {app}: selected an actual named element in the guest's semantic tree", flush=True)
     except AssertionError as error:
         print(f"{app} semantic controls await verification: {error}", flush=True)
+        failures.append(str(error))
+    if required and failures:
+        raise AssertionError("; ".join(failures))

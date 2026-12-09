@@ -64,7 +64,7 @@ def main():
             tests[app].verify_after_guest_reboot(screen, reboot_state)
             if "--puter-actions" in sys.argv:
                 manager.puter_actions(screen, reboot_state)
-            manager.verify(screen, app, reboot_state)
+            manager.verify(screen, app, reboot_state, required=app == "wekan" and len(arguments) == 1)
     except Exception:
         screen.snapshot("functional-check-failed")
         try:

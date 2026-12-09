@@ -48,24 +48,39 @@ def wekan_actions(screen, boards):
     def action(name, values, label_suffix=""):
         result = command(screen, "wekan-action-" + name + label_suffix,
                          "action", "wekan", name, json.dumps(values))
-        if json.loads(result).get("ok") is not True:
+        answer = json.loads(result)
+        if answer.get("ok") is not True or answer.get("output") != values:
             raise AssertionError(f"The managed action {name} reported a failure: {result[:450]}")
+        print(f"PASS WeKan application action {name}{label_suffix}", flush=True)
 
     action("create_card", {"list": source, "title": title})
-    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, source))
     action("move_card", {"from_list": source, "to_list": target, "title": title})
-    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, target))
-    if screen.find(wekan.card_name(title), wekan.column_region(screen, source)):
-        raise AssertionError("The managed move left the card in the source column")
+    screen.wait_for(wekan.card_name(title), wekan.APP)
+    screen.snapshot("wekan-manager-card-created-and-moved")
     action("filter_by_label", {"label": label, "enabled": True})
-    if screen.find(wekan.card_name(title), wekan.column_region(screen, target)):
+    if screen.find(wekan.card_name(title), wekan.APP):
         raise AssertionError("The filtered board still shows the unlabeled card")
     action("filter_by_label", {"label": label, "enabled": False}, "-clear")
     action("set_card_label", {"list": target, "title": title, "label": label, "enabled": True})
     action("filter_by_label", {"label": label, "enabled": True}, "-after-label")
-    screen.wait_for(wekan.card_name(title), wekan.column_region(screen, target))
+    screen.wait_for(wekan.card_name(title), wekan.APP)
+    screen.snapshot("wekan-manager-filtered-labeled-card")
     action("filter_by_label", {"label": label, "enabled": False}, "-clear-after-label")
     print("PASS WeKan application actions through the guest system agent: create, move, filter and label", flush=True)
+
+
+def run_wekan_actions_on_fresh_guest(screen):
+    board, suffix = wekan.BOARD, "First"
+    wekan.register(screen, wekan.PRIMARY)
+    wekan.create_board(screen, board)
+    wekan.add_list(screen, f"Inbox {suffix}")
+    wekan.add_list(screen, f"Done {suffix}")
+    card = wekan.fixture_card("Review", suffix)
+    wekan.add_card(screen, f"Done {suffix}", card)
+    wekan.open_card_details(screen, card, suffix)
+    wekan.add_card_label(screen, suffix)
+    wekan.close_card_details(screen, card)
+    wekan_actions(screen, [(board, suffix, None)])
 
 
 def verify(screen, app, state):

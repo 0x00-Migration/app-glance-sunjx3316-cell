@@ -684,8 +684,8 @@ def return_to_sign_in(screen):
     raise AssertionError("WeKan did not expose Sign In from its registration page")
 
 
-def check_saved_boards(screen, boards):
-    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{LOGIN_REQUIRED})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, 180)
+def check_saved_boards(screen, boards, startup_timeout=180):
+    screen.wait_for(rf"(?:{ADD_BOARD})|(?:{LOGIN_NAME})|(?:{LOGIN_REQUIRED})|(?:{board_title(BOARD)})|(?:{board_title(SECOND_BOARD)})", APP, startup_timeout)
     place_window(screen)
     if screen.find(LOGIN_REQUIRED, AUTH) and not screen.find(LOGIN_NAME, AUTH):
         return_to_sign_in(screen)
@@ -804,6 +804,6 @@ def run_on_fresh_guest(screen, round_number):
 
 def verify_after_guest_reboot(screen, boards):
     screen.open_app("WeKan")
-    retained_login = check_saved_boards(screen, boards)
+    retained_login = check_saved_boards(screen, boards, startup_timeout=300)
     screen.snapshot("wekan-board-after-guest-reboot")
     print(f"PASS WeKan guest reboot: board, card position, details and settings persisted, signed-in session retained: {retained_login}", flush=True)

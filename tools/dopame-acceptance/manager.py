@@ -97,7 +97,8 @@ def verify(screen, app, state):
         if app == "glance":
             glance.visible(screen, glance.HOME_MARK, glance.DASHBOARD, 25)
         elif app == "puter":
-            screen.wait_for(r"Explorer|文\s*件\s*资\s*源\s*管\s*理\s*器", puter.APP, timeout=25)
+            screen.wait_for(puter.TRASH, puter.EXPLORER_TITLE, timeout=25)
+            screen.wait_for(puter.token("TRASH-A.txt"), puter.EXPLORER_FILES, timeout=25)
         elif screen.app_windows("WeKan") == original_wekan_windows:
             raise AssertionError("The named WeKan control did not create a second window")
         screen.snapshot(f"{app}-after-semantic-click")

@@ -136,7 +136,22 @@ class Screen:
         self.wait_for(dialog, (460, 35, 800, 102), 25)
         library = self.find(r"Downloads|下\s*载", (103, 203, 218, 232))
         self.press(*(library or (145, 216)))
-        self.wait_for(r"Downloads|下\s*载", (325, 85, 450, 122), 12)
+        try:
+            self.wait_for(r"Downloads|下\s*载", (325, 85, 450, 122), 12)
+        except AssertionError:
+            # GTK's sidebar can move with recent locations. Its location field
+            # accepts the same real guest file without depending on sidebar bounds.
+            if not self.find(dialog, (460, 35, 800, 102)):
+                raise
+            self._input("key", "ctrl-l", "pause", 0.4, "type", "/home/tester/Downloads/" + filename,
+                        "pause", 0.4, "key", "enter")
+            deadline = time.monotonic() + 12
+            while time.monotonic() < deadline:
+                if not self.find(dialog, (460, 35, 800, 102)):
+                    return
+                time.sleep(1)
+            self.snapshot("file-chooser-location-unconfirmed")
+            raise AssertionError("The chooser did not accept the fixture's guest path")
         entry = self.find(rf"(?<![\w-]){re.escape(filename)}(?![\w-])", (249, 150, 510, 271))
         if entry is None:
             # The GTK chooser sometimes selects its first row on arrival.

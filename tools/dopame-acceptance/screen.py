@@ -145,7 +145,11 @@ class Screen:
                 raise
             self._input("key", "ctrl-l", "pause", 0.4, "type", "/home/tester/Downloads/" + filename,
                         "pause", 0.4, "key", "enter")
-            deadline = time.monotonic() + 12
+            # The location field can consume Enter without accepting the file.
+            if self.find(dialog, (460, 35, 800, 102)):
+                confirm = self.find(r"Open|打\s*开", (1174, 38, 1274, 79))
+                self.press(*(confirm or (1220, 57)))
+            deadline = time.monotonic() + 25
             while time.monotonic() < deadline:
                 if not self.find(dialog, (460, 35, 800, 102)):
                     return

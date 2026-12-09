@@ -39,6 +39,7 @@ def main():
             storage_probe(screen)
         return
     tests = {"glance": glance, "puter": puter, "wekan": wekan}
+    puter_actions = app == "puter" and "--puter-actions" in sys.argv
     try:
         if "--wekan-actions-only" in sys.argv:
             manager.run_wekan_actions_on_fresh_guest(screen)
@@ -49,7 +50,7 @@ def main():
                 reboot_state = wekan.run_on_fresh_guest(screen, rounds)
             else:
                 arguments = {"rounds": rounds}
-                if "--puter-actions" in sys.argv:
+                if puter_actions:
                     arguments["on_signed_in"] = lambda: manager.call_puter_action(
                         screen, "startup-create", "create_folder", {"name": "AGENT-READY"}, "AGENT-READY"
                     )
@@ -62,7 +63,7 @@ def main():
                 wekan.record_upload_connections(screen, "before-reboot")
             screen.reboot_guest()
             tests[app].verify_after_guest_reboot(screen, reboot_state)
-            if "--puter-actions" in sys.argv:
+            if puter_actions:
                 manager.puter_actions(screen, reboot_state)
             manager.verify(screen, app, reboot_state, required=app == "wekan" and len(arguments) == 1)
     except Exception:

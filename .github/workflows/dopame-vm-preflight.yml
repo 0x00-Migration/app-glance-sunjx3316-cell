@@ -247,7 +247,27 @@ jobs:
         shell: bash
         run: |
           acdev vm start --vnc --resolution 1280x800 --audio none --wait 210 2>&1 | tee "$VM_EVIDENCE/boot.log"
-          acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
+          acdev vm run -- 'set -e
+          grep -E "^(ID|VERSION_ID|PRETTY_NAME)=" /etc/os-release
+          printf "Graphical services:\n"
+          systemctl list-units --all --type=service --no-legend --plain |
+            grep -E "greetd|display-manager|acdes" || true
+          printf "Graphical sessions:\n"
+          loginctl list-sessions --no-legend' | tee "$VM_EVIDENCE/guest-system.txt"
+          if acdev vm run -- 'command -v pacman >/dev/null'; then
+            acdev vm provision --no-wifi --no-bluetooth --no-battery 2>&1 | tee "$VM_EVIDENCE/provision.log"
+          else
+            # NixOS already ships its own desktop. Use a fresh test account and
+            # the system's services without installing any system dependency.
+            [[ "$ACDEV_VM_PASSWORD" =~ ^[0-9a-f]{24}$ ]]
+            acdev vm run -- 'set -e
+            if ! id tester >/dev/null 2>&1; then
+              useradd -m -s /run/current-system/sw/bin/bash tester
+            fi
+            runuser -u tester -- test -w /home/tester ||
+              install -d -m 700 -o tester -g "$(id -gn tester)" /home/tester
+            printf "tester:%s\n" '"$ACDEV_VM_PASSWORD"' | chpasswd'
+          fi
       - name: Install the application in the fresh test account's package directory
         timeout-minutes: 8
         shell: bash

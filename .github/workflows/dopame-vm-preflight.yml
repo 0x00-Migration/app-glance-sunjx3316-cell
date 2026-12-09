@@ -20,13 +20,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-december-05]') && '[{"app":"wekan","pass":"both","baseline":"20261205"}]' || contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
       WEKAN_GUEST_ROUND: ${{ matrix.pass }}
-      DOPAME_ISO: dopameos-20261209-1-x86_64.iso
-      DOPAME_ISO_SHA256: 17a594ddab2318d4df192a2ded8b3ed22e84da39a2b4a850d9cee9d8f6f517ca
+      DOPAME_ISO: ${{ matrix.baseline == '20261205' && 'dopameos-20261205T020004Z-x86_64.iso' || 'dopameos-20261209-1-x86_64.iso' }}
+      DOPAME_ISO_SHA256: ${{ matrix.baseline == '20261205' && '85586ed0d6c165a14d9c49904a3269fc650595114ca64f2f0253748a5afc0c88' || '17a594ddab2318d4df192a2ded8b3ed22e84da39a2b4a850d9cee9d8f6f517ca' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -202,8 +202,8 @@ jobs:
         uses: actions/cache/restore@v4
         id: base-image
         with:
-          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261209-1-x86_64.from-iso.qcow2
-          key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
+          path: ${{ runner.temp }}/dopame-vm-1205/images/${{ matrix.baseline == '20261205' && 'dopameos-20261205T020004Z-x86_64' || 'dopameos-20261209-1-x86_64' }}.from-iso.qcow2
+          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Verify and prepare the selected official ISO
         if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 22
@@ -240,8 +240,8 @@ jobs:
         if: steps.base-image.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/dopame-vm-1205/images/dopameos-20261209-1-x86_64.from-iso.qcow2
-          key: clean-dopame-1209-17a594dd-acdev-1.2.3-ces.10-qemu-24.04-v1
+          path: ${{ runner.temp }}/dopame-vm-1205/images/${{ matrix.baseline == '20261205' && 'dopameos-20261205T020004Z-x86_64' || 'dopameos-20261209-1-x86_64' }}.from-iso.qcow2
+          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.10-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash
@@ -475,7 +475,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: december-09-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
+          name: ${{ matrix.baseline == '20261205' && 'december-05' || 'december-09' }}-${{ matrix.app }}-${{ matrix.pass }}-vm-evidence
           path: |
             ${{ runner.temp }}/dopame-vm-evidence
             .acde/native-round-*.png

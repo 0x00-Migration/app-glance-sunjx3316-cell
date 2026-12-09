@@ -48,7 +48,12 @@ def main():
             if app == "wekan":
                 reboot_state = wekan.run_on_fresh_guest(screen, rounds)
             else:
-                tests[app].run(screen, rounds=rounds)
+                arguments = {"rounds": rounds}
+                if "--puter-actions" in sys.argv:
+                    arguments["on_signed_in"] = lambda: manager.call_puter_action(
+                        screen, "startup-create", "create_folder", {"name": "AGENT-READY"}, "AGENT-READY"
+                    )
+                tests[app].run(screen, **arguments)
                 reboot_state = rounds
             if "--reboot" in sys.argv:
                 screen.reboot_guest()

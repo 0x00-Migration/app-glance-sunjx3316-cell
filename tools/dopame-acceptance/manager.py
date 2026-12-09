@@ -83,13 +83,17 @@ def run_wekan_actions_on_fresh_guest(screen):
     wekan_actions(screen, [(board, suffix, None)])
 
 
+def call_puter_action(screen, label, name, parameters, expected):
+    result = command(screen, "puter-action-" + label, "action", "puter", name, json.dumps(parameters))
+    answer = json.loads(result)
+    if answer.get("ok") is not True or answer.get("output") != {"name": expected}:
+        raise AssertionError(f"The managed Puter action {name} reported a failure: {result[:500]}")
+    print(f"PASS Puter application action {name} ({label})", flush=True)
+
+
 def puter_actions(screen, rounds):
     def action(name, parameters, expected):
-        result = command(screen, "puter-action-" + name, "action", "puter", name, json.dumps(parameters))
-        answer = json.loads(result)
-        if answer.get("ok") is not True or answer.get("output") != {"name": expected}:
-            raise AssertionError(f"The managed Puter action {name} reported a failure: {result[:500]}")
-        print(f"PASS Puter application action {name}", flush=True)
+        call_puter_action(screen, name, name, parameters, expected)
 
     puter.files(screen, "reviewerleaf")
     screen.click_text(puter.token("reviewerleaf"), puter.TOOLBAR)

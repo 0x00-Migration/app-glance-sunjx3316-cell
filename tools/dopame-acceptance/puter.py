@@ -70,12 +70,11 @@ def read_revealed_password(screen):
         screen.key("space")
 
 
-def password_field(screen, label, value):
+def password_field(screen, label, value, *, verify_input=True):
     screen.click_text(label, AUTH)
     screen.key("ctrl-a")
     screen.type_password(value)
-    visible = read_revealed_password(screen)
-    if not re.search(token(value), visible):
+    if verify_input and not re.search(token(value), read_revealed_password(screen)):
         # Send the RFB keysyms directly as a fallback when the old guest
         # translates a shifted event differently from a literal character.
         screen.click_text(label, AUTH)
@@ -151,7 +150,8 @@ def register(screen, username, password, label):
 
 def log_in(screen, username, password, label):
     field(screen, LOGIN_FIELD, username)
-    password_y = password_field(screen, PASSWORD, password)
+    # The submitted login and expected visible account verify the password.
+    password_y = password_field(screen, PASSWORD, password, verify_input=False)
     submit_auth(screen, LOGIN, password_y, 3, username)
     screen.snapshot(f"puter-{label}-signed-in")
 

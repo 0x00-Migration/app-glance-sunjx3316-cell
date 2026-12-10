@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-cold-parallel]') && '[{"app":"wekan","pass":"both"},{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-cold-once]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-two-a]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[ces11-final]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[full-all-latest]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-puter-and-glance]') && '[{"app":"puter","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[glance-once]') && '[{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-once]') && '[{"app":"puter","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-wekan-and-glance]') && '[{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-december-05]') && '[{"app":"wekan","pass":"both","baseline":"20261205"}]' || contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-cold-parallel]') && '[{"app":"wekan","pass":"both"},{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-cold-once]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-two-a]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[ces11-final]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[full-all-latest]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-puter-and-glance]') && '[{"app":"puter","pass":"2"},{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[glance-once]') && '[{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-once]') && '[{"app":"puter","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-wekan-and-glance]') && '[{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-december-05]') && '[{"app":"wekan","pass":"both","baseline":"20261205"}]' || contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -294,22 +294,35 @@ jobs:
           }
           sleep 8
           acdev vm screenshot "$VM_EVIDENCE/greeter.png"
+          if ! tester_logged_in && ! acdev vm run -- 'command -v pacman >/dev/null'; then
+            if timeout 40 acdev vm login tester; then
+              echo 'The guest CLI finished graphical login.'
+            else
+              echo 'Guest CLI login failed; trying the visible greeter.'
+            fi
+          fi
           for attempt in 1 2 3; do
             if tester_logged_in; then break; fi
             echo "Selecting the test account through the VM display (attempt $attempt)."
             # Wake the greeter, then select tester from the account list at the lower left.
-            timeout 25 "$vnc" -s 127.0.0.1 move 640 418 click 1 pause 2 move 93 754 click 1 pause 2
+            timeout 25 "$vnc" -s 127.0.0.1 key enter pause 2 move 640 418 click 1 pause 2 move 93 754 click 1 pause 2
             acdev vm screenshot "$VM_EVIDENCE/greeter-tester-$attempt.png"
             /usr/bin/python3 -c 'from PIL import Image; import sys; Image.open(sys.argv[1]).crop((450, 370, 825, 452)).save(sys.argv[2])' \
               "$VM_EVIDENCE/greeter-tester-$attempt.png" "$RUNNER_TEMP/greeter-account.png"
             if ! tesseract "$RUNNER_TEMP/greeter-account.png" stdout --psm 6 -l eng 2>/dev/null | grep -Eiq '\btester\b'; then
               echo 'Tester is not selected in the current frame.'
+              timeout 25 "$vnc" -s 127.0.0.1 move 640 559 mousedown 1 pause 0.2 \
+                move 640 500 pause 0.15 move 640 436 pause 0.15 move 640 368 pause 0.3 mouseup 1
               continue
             fi
             timeout 25 "$vnc" -s 127.0.0.1 move 610 478 click 1 type "$ACDEV_VM_PASSWORD" key enter
             sleep 18
           done
-          tester_logged_in
+          if ! tester_logged_in; then
+            acdev vm run -- 'loginctl list-sessions --no-legend' | tee "$VM_EVIDENCE/tester-login-sessions.txt"
+            echo '::error::No tester session on the graphical seat after the greeter login attempts.'
+            exit 1
+          fi
           echo 'The graphical tester session is active.'
           sleep 15
           acdev vm screenshot "$VM_EVIDENCE/tester-first-login.png"

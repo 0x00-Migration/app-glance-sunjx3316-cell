@@ -164,8 +164,18 @@ def check_saved(screen, titles, evidence):
 
 
 def verify_after_guest_reboot(screen, rounds):
-    screen.open_app("Glance")
-    visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
+    for attempt in range(2):
+        screen.key("Escape")
+        screen.open_app("Glance")
+        try:
+            visible(screen, rf"(?:{HOME_MARK})|(?:{SAMPLE_ITEM})", DASHBOARD, 95)
+        except AssertionError:
+            # The desktop can draw before its launcher accepts input.
+            if attempt or screen.app_windows("Glance"):
+                raise
+        else:
+            break
+    capture_saved_state(screen, rounds, "after-guest-reboot")
     check_saved(screen, (FIRST, SECOND)[:rounds], "glance-after-guest-reboot")
     print("PASS Glance guest reboot: original RSS and bookmarks are still visible", flush=True)
 

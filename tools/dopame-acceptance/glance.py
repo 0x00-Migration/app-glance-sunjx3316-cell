@@ -9,7 +9,8 @@ DASHBOARD = (264, 155, 1014, 661)
 RSS_FORM = (291, 300, 640, 665)
 BOOKMARK_FORM = (655, 303, 1000, 664)
 SAVE_REGION = (870, 203, 1007, 287)
-SAMPLE_TITLE = r"内\s*置\s*RSS\s*示\s*例"
+# The guest OCR can read the small, bold "RSS" in the settings row as "aS".
+SAMPLE_TITLE = r"内\s*置\s*(?:RSS|aS)\s*示\s*例"
 SAMPLE_ITEM = r"本\s*[机機]\s*RSS\s*验\s*[收枚]\s*示\s*例"
 HOME_MARK = r"Glance\s*官\s*方\s*项\s*目"
 GROUP = "Travel Notes"

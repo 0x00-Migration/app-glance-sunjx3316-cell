@@ -2,7 +2,7 @@ name: Check and build
 
 on:
   push:
-    branches-ignore: [codex/dopame-1203-acceptance]
+    branches-ignore: [codex/dopame-1203-acceptance, codex/dopame-ces11-acceptance]
   pull_request:
   workflow_dispatch:
 

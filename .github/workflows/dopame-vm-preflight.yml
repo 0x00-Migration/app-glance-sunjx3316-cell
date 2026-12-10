@@ -2,7 +2,7 @@ name: Dopame OS repaired-image acceptance
 
 on:
   push:
-    branches: [codex/dopame-1203-acceptance]
+    branches: [codex/dopame-ces11-acceptance]
   workflow_dispatch:
     inputs:
       repeat-and-reboot:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-cold-parallel]') && '[{"app":"wekan","pass":"both"},{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-cold-once]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-two-a]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[full-all-latest]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-puter-and-glance]') && '[{"app":"puter","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[glance-once]') && '[{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-once]') && '[{"app":"puter","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-wekan-and-glance]') && '[{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-december-05]') && '[{"app":"wekan","pass":"both","baseline":"20261205"}]' || contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
+        include: ${{ fromJSON(contains(github.event.head_commit.message || '', '[wekan-cold-parallel]') && '[{"app":"wekan","pass":"both"},{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-cold-once]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-two-a]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[ces11-final]') && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[full-all-latest]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-puter-and-glance]') && '[{"app":"puter","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[glance-once]') && '[{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-once]') && '[{"app":"puter","pass":"1"}]' || contains(github.event.head_commit.message || '', '[verify-wekan-and-glance]') && '[{"app":"wekan","pass":"both"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[wekan-december-05]') && '[{"app":"wekan","pass":"both","baseline":"20261205"}]' || contains(github.event.head_commit.message || '', '[wekan-same-profile]') && '[{"app":"wekan","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-actions]') && '[{"app":"wekan","pass":"1"}]' || contains(github.event.head_commit.message || '', '[puter-memory]') && '[{"app":"puter","pass":"2"}]' || (inputs.repeat-and-reboot || contains(github.event.head_commit.message || '', '[faq-all]')) && '[{"app":"puter","pass":"2"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"2"}]' || contains(github.event.head_commit.message || '', '[main-once]') && '[{"app":"puter","pass":"1"},{"app":"wekan","pass":"1"},{"app":"glance","pass":"1"}]' || contains(github.event.head_commit.message || '', '[windows-probe]') && '[{"app":"probe","pass":"windows-multiple"},{"app":"probe","pass":"windows-single"}]' || contains(github.event.head_commit.message || '', '[repair-matrix]') && '[{"app":"puter","pass":"both"},{"app":"glance","pass":"both"},{"app":"probe","pass":"ordinary"}]' || contains(github.event.head_commit.message || '', '[storage-probe]') && '[{"app":"probe","pass":"ordinary"},{"app":"probe","pass":"seeded"}]' || contains(github.event.head_commit.message || '', '[glance-only]') && '[{"app":"glance","pass":"both"}]' || contains(github.event.head_commit.message || '', '[puter-only]') && '[{"app":"puter","pass":"both"}]' || contains(github.event.head_commit.message || '', '[wekan-only]') && '[{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || contains(github.event.head_commit.message || '', '[backend-only]') && '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"}]' || '[{"app":"puter","pass":"both"},{"app":"wekan","pass":"1"},{"app":"wekan","pass":"2"},{"app":"glance","pass":"both"}]') }}
     env:
       ACDEV_VM_TRANSPORT: tcp
       TEST_APP: ${{ matrix.app }}
@@ -37,7 +37,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: 1.4.5
-      - name: Install the announcement's acdev 1.2.3-ces.10 and QEMU
+      - name: Install the announcement's acdev 1.2.3-ces.11 and QEMU
         timeout-minutes: 9
         shell: bash
         run: |
@@ -47,33 +47,33 @@ jobs:
           printf '::add-mask::%s\n' "$guest_password"
           printf 'ACDEV_VM_PASSWORD=%s\n' "$guest_password" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/dopame-vm-evidence"
-          tool_dir="$RUNNER_TEMP/dopame-acdev-ces10"
-          dist=https://dl.0x00.community/ces/acdev/ces-10
+          tool_dir="$RUNNER_TEMP/dopame-acdev-ces11"
+          dist=https://dl.0x00.community/ces/acdev/ces-11
           mkdir -p "$tool_dir"
           (
             cd "$tool_dir"
-            for asset in acdev-1.2.3-ces.10.tar.gz acdev-guest-1.2.3-ces.10.tar.gz \
+            for asset in acdev-1.2.3-ces.11.tar.gz acdev-guest-1.2.3-ces.11.tar.gz \
               acdevrt-x86_64-unknown-linux-gnu.tar.zst acdevtools-x86_64-unknown-linux-gnu.tar.zst; do
               curl --fail --location --retry 3 --silent --show-error "$dist/$asset" --output "$asset"
             done
             sha256sum --check <<'EOF'
-          443633535ae6b6149fab628f9d15ed4b845683e149ffd4f6e6fdb0ace8b7cb58  acdev-1.2.3-ces.10.tar.gz
-          08c255f0c44742f3aee8042964bc045a07abcd2df0d36981d38415cdc0b74d0f  acdev-guest-1.2.3-ces.10.tar.gz
-          acc798bd29386612decd70118179e4bab54a7e6e08c935f87a367bc5d00afb0d  acdevrt-x86_64-unknown-linux-gnu.tar.zst
-          74d056105dd6448d1de82d9cc051dac363fb4497daf6342bd7f288017643fea0  acdevtools-x86_64-unknown-linux-gnu.tar.zst
+          083df1238ed6107170ddaadd102c6d372e04c234d4682e3715339f6373008442  acdev-1.2.3-ces.11.tar.gz
+          2de12790f798c6fd5b28654e84aede46899183f38415ebe77f9abcb33fa3940f  acdev-guest-1.2.3-ces.11.tar.gz
+          262e66029f655554a75e802e8af835e9e4037a65016f23978fec7db7b60e15f5  acdevrt-x86_64-unknown-linux-gnu.tar.zst
+          b7c9410c71001eb14b85d064e7a9758dfcbe6a06ec5dccd29ae9b13fece7f33c  acdevtools-x86_64-unknown-linux-gnu.tar.zst
           EOF
-            tar -xzf acdev-1.2.3-ces.10.tar.gz
-            mkdir -p acdev-1.2.3-ces.10/libexec
-            tar --zstd -xf acdevrt-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.10/libexec
-            tar --zstd -xf acdevtools-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.10/libexec
-            tar -xzf acdev-guest-1.2.3-ces.10.tar.gz -C acdev-1.2.3-ces.10/libexec \
+            tar -xzf acdev-1.2.3-ces.11.tar.gz
+            mkdir -p acdev-1.2.3-ces.11/libexec
+            tar --zstd -xf acdevrt-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.11/libexec
+            tar --zstd -xf acdevtools-x86_64-unknown-linux-gnu.tar.zst -C acdev-1.2.3-ces.11/libexec
+            tar -xzf acdev-guest-1.2.3-ces.11.tar.gz -C acdev-1.2.3-ces.11/libexec \
               acdevd-x86_64 acdev-agent-x86_64
           )
-          libexec="$tool_dir/acdev-1.2.3-ces.10/libexec"
+          libexec="$tool_dir/acdev-1.2.3-ces.11/libexec"
           test -x "$libexec/acdev"
           test -x "$libexec/acdevd-x86_64"
           test -x "$libexec/acdev-agent-x86_64"
-          printf '%s\n' "$tool_dir/acdev-1.2.3-ces.10/bin" >> "$GITHUB_PATH"
+          printf '%s\n' "$tool_dir/acdev-1.2.3-ces.11/bin" >> "$GITHUB_PATH"
           printf 'ACDE_BINARY=%s/acdev\n' "$libexec" >> "$GITHUB_ENV"
           printf 'ACDEV_DEVD=%s/acdevd-x86_64\n' "$libexec" >> "$GITHUB_ENV"
           apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=25 -o Acquire::https::Timeout=25)
@@ -151,7 +151,7 @@ jobs:
         id: reviewed-package
         with:
           path: ${{ runner.temp }}/application-package.tar.gz
-          key: dopame-1205-package-v1-ces10-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || format('{0}-{1}', github.sha, matrix.pass) }}
+          key: dopame-1205-package-v1-ces11-node24190-bun145-${{ matrix.app }}-${{ steps.puter-source.outputs.commit || steps.wekan-source.outputs.commit || steps.glance-source.outputs.commit || format('{0}-{1}', github.sha, matrix.pass) }}
       - name: Build the reviewed application package
         if: steps.reviewed-package.outputs.cache-hit != 'true'
         shell: bash
@@ -194,7 +194,7 @@ jobs:
         run: |
           {
             if [[ "$TEST_APP" == probe ]]; then git rev-parse HEAD; else git -C candidate rev-parse HEAD; fi
-            acdev --version | grep -F '1.2.3-ces.10'
+            acdev --version | grep -F '1.2.3-ces.11'
             sha256sum "$RUNNER_TEMP/application-package.tar.gz"
             printf '%s  %s\n' "$DOPAME_ISO_SHA256" "$DOPAME_ISO"
           } | tee "$VM_EVIDENCE/submission-and-image.txt"
@@ -203,7 +203,7 @@ jobs:
         id: base-image
         with:
           path: ${{ runner.temp }}/dopame-vm-1205/images/${{ matrix.baseline == '20261205' && 'dopameos-20261205T020004Z-x86_64' || 'dopameos-20261209-1-x86_64' }}.from-iso.qcow2
-          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.10-qemu-24.04-v1
+          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.11-qemu-24.04-v1
       - name: Verify and prepare the selected official ISO
         if: steps.base-image.outputs.cache-hit != 'true'
         timeout-minutes: 22
@@ -241,7 +241,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/dopame-vm-1205/images/${{ matrix.baseline == '20261205' && 'dopameos-20261205T020004Z-x86_64' || 'dopameos-20261209-1-x86_64' }}.from-iso.qcow2
-          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.10-qemu-24.04-v1
+          key: ${{ matrix.baseline == '20261205' && 'clean-dopame-1205-85586ed0' || 'clean-dopame-1209-17a594dd' }}-acdev-1.2.3-ces.11-qemu-24.04-v1
       - name: Boot and provision a clean test guest
         timeout-minutes: 9
         shell: bash

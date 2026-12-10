@@ -163,15 +163,19 @@ def files(screen, username):
     screen.wait_for(NEW_WINDOW, TOOLBAR)
 
 
-def open_folder(screen, name, *, keyboard=False):
+def open_row(screen, name, *, keyboard):
     item = screen.wait_for(token(name), FILE_ROWS)
     if keyboard:
-        # Cold-boot grid views can register two slow VNC clicks as selection.
+        # After a cold boot, slow VNC clicks can leave the row selected only.
         # Enter opens the selected item through the real Files shortcut.
         screen.press(*item)
         screen.key("Return")
     else:
         screen.double_click(*item)
+
+
+def open_folder(screen, name, *, keyboard=False):
+    open_row(screen, name, keyboard=keyboard)
     screen.wait_for(token(name), TOOLBAR)
 
 
@@ -210,8 +214,8 @@ def upload(screen, name, fixtures):
     screen.wait_for(token(name), FILE_ROWS, timeout=45)
 
 
-def open_editor(screen, name):
-    screen.double_click(*screen.wait_for(token(name), FILE_ROWS))
+def open_editor(screen, name, *, keyboard=False):
+    open_row(screen, name, keyboard=keyboard)
     screen.wait_for(token(name), (267, 123, 814, 168), timeout=40)
     screen.wait_for(r"ORIGINAL\s+UTF8", (265, 235, 725, 325), timeout=15)
 
@@ -351,8 +355,8 @@ def check_trash(screen, names, label):
     screen.snapshot(f"puter-{label}-trash")
 
 
-def check_saved(screen, name, marker):
-    open_editor(screen, name)
+def check_saved(screen, name, marker, *, keyboard=False):
+    open_editor(screen, name, keyboard=keyboard)
     screen.wait_for(re.escape(marker), APP, timeout=30)
     back_to_files(screen, name)
 
@@ -361,8 +365,8 @@ def verify_first_round_readback(screen):
     if not (screen.evidence / "puter-round-1-retained-saved-editor.png").exists():
         return
     reopen(screen, "reviewerleaf", TEST_PASSWORD, "readback-after-earlier-check")
-    open_folder(screen, "EVIDENCE-A")
-    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
+    open_folder(screen, "EVIDENCE-A", keyboard=True)
+    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA", keyboard=True)
     screen.snapshot("puter-first-round-file-survived-app-restart")
     print("PASS Puter independent restart: original account, directory and modified first-round file", flush=True)
 
@@ -376,10 +380,10 @@ def verify_after_guest_reboot(screen, rounds):
     files(screen, username)
     check_view(screen, "grid" if rounds == 1 else "list")
     open_folder(screen, "EVIDENCE-A", keyboard=True)
-    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA")
+    check_saved(screen, "KEPT-A.txt", "PERSISTED ALPHA", keyboard=True)
     if rounds == 2:
         open_folder(screen, "EVIDENCE-B", keyboard=True)
-        check_saved(screen, "KEPT-B.txt", "PERSISTED BRAVO")
+        check_saved(screen, "KEPT-B.txt", "PERSISTED BRAVO", keyboard=True)
     check_trash(screen, ("TRASH-A.txt", "TRASH-B.txt")[:rounds], "after-guest-reboot")
     print(f"PASS Puter guest reboot: settings and files persisted, signed-in session retained: {retained_login}", flush=True)
 

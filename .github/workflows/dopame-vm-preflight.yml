@@ -125,7 +125,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: 0x00-Migration/app-puter-sunjx3316-cell
-          ref: c78f371a544bdcae199700dc45a907b47927d406
+          ref: 579d6de5e8be6e1dd0e0431bc6209a459f5b5e89
           path: candidate
           submodules: true
           persist-credentials: false
@@ -477,6 +477,32 @@ jobs:
             runuser -u tester -- busctl --address="$address" --json=short call org.a11y.atspi.Registry /org/a11y/atspi/accessible/root org.a11y.atspi.Accessible GetChildren' \
             > "$VM_EVIDENCE/guest-accessibility.log" 2>&1 || true
           cat "$VM_EVIDENCE/guest-backend.log"
+      - name: Check the failed Puter startup routes from inside the guest
+        if: failure() && matrix.app == 'puter'
+        shell: bash
+        run: |
+          timeout 25 acdev vm run -- "$(cat <<'GUEST'
+          command -v curl >/dev/null || exit 0
+          for pid in $(ps -u tester -o pid=); do
+            [ -r "/proc/$pid/environ" ] || continue
+            sockets=$(tr '\000' '\n' < "/proc/$pid/environ" 2>/dev/null | sed -n 's/^ACDE_APP_SOCKETS=//p')
+            [ -n "$sockets" ] || continue
+            directory="/proc/$pid/root$sockets"
+            [ -S "$directory/4195.sock" ] && [ -S "$directory/4200.sock" ] || continue
+            body=$(mktemp)
+            trap 'rm -f "$body"' EXIT
+            for target in '4195 /_desktop/startup' '4200 /version' '4200 /dashboard'; do
+              set -- $target
+              printf '%s %s HTTP ' "$1" "$2"
+              curl --max-time 3 --silent --show-error --unix-socket "$directory/$1.sock" \
+                --output "$body" --write-out '%{http_code}\n' "http://acde.local$2" || continue
+              if grep -Fq 'window.puter_gui_enabled = true;' "$body"; then printf '%s\n' 'Dashboard bootstrap found'; fi
+            done
+            exit 0
+          done
+          printf '%s\n' 'Puter private startup sockets were not visible from the guest diagnostic.'
+          GUEST
+          )" 2>&1 | tee "$VM_EVIDENCE/puter-startup-routes.txt" || true
       - name: Capture the guest screen and stop the VM
         if: always()
         shell: bash

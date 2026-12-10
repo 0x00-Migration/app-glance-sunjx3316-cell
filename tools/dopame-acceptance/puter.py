@@ -46,7 +46,7 @@ def field(screen, label, value):
     screen.fill(value)
 
 
-def read_revealed_password(screen):
+def read_revealed_password(screen, label_y):
     from PIL import Image
 
     # In the original form the next tab stop is the password eye button.
@@ -60,33 +60,26 @@ def read_revealed_password(screen):
             time.sleep(0.25)
             screen._capture(frame)
             with Image.open(frame) as image:
-                region = image.crop(AUTH)
+                region = image.crop((475, label_y + 18, 770, label_y + 52))
                 region.resize((region.width * 3, region.height * 3)).save(crop)
             return subprocess.check_output(
-                ["tesseract", str(crop), "stdout", "--psm", "11", "-l", "eng"],
+                ["tesseract", str(crop), "stdout", "--psm", "7", "-l", "eng"],
                 stderr=subprocess.DEVNULL, text=True, timeout=20,
             )
     finally:
         screen.key("space")
 
 
-def password_field(screen, label, value, *, verify_input=True):
-    screen.click_text(label, AUTH)
-    screen.key("ctrl-a")
-    screen.type_password(value)
-    if verify_input and not re.search(token(value), read_revealed_password(screen)):
-        # Send the RFB keysyms directly as a fallback when the old guest
-        # translates a shifted event differently from a literal character.
-        screen.click_text(label, AUTH)
-        screen.key("ctrl-a")
-        screen.type(value)
-        visible = read_revealed_password(screen)
-        if not re.search(token(value), visible):
-            shape = "lowercase only" if re.search(token(value.lower()), visible) else "different characters"
-            raise AssertionError(f"Guest password keyboard verification failed ({shape})")
+def password_field(screen, label, value):
     x, y = screen.wait_for(label, AUTH)
-    screen.click(x, y)
-    return y
+    for type_input in (screen.type, screen.type_password):
+        screen.click(x, y)
+        screen.key("ctrl-a")
+        type_input(value)
+        if re.search(token(value), read_revealed_password(screen, y)):
+            screen.click(x, y)
+            return y
+    raise AssertionError("The guest keyboard did not enter the expected fixture password")
 
 
 def submit_auth(screen, label, password_y, tabs, username):
@@ -150,8 +143,7 @@ def register(screen, username, password, label):
 
 def log_in(screen, username, password, label):
     field(screen, LOGIN_FIELD, username)
-    # The submitted login and expected visible account verify the password.
-    password_y = password_field(screen, PASSWORD, password, verify_input=False)
+    password_y = password_field(screen, PASSWORD, password)
     submit_auth(screen, LOGIN, password_y, 3, username)
     screen.snapshot(f"puter-{label}-signed-in")
 
